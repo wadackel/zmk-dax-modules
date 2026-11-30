@@ -3,9 +3,13 @@
 
 description: |
   Scales, rotates, swaps, inverts or turns into scrolling the relative movement of a pointing
-  device, and can hold a layer while it moves. Every value below is a default: a settings app
-  changes it at runtime through the `dax_pointer` dax settings, one slot per processor in
-  devicetree instance order (proto/dax/settings/settings.proto lists the keys).
+  device. Each processor is a pointer mode: it applies while its own condition holds (always, on
+  `active-layers`, or never with `called-only`) and while a key calls it through
+  dax,behavior-pointer-mode. Every value below is a default: a settings app changes it at runtime
+  through the `dax_pointer` dax settings, one slot per processor in devicetree instance order
+  (proto/dax/settings/settings.proto lists the keys). A processor without a display-name is a
+  free slot, a mode a settings app creates by naming it; give it `called-only` so it does nothing
+  until then. The mouse layer, held while the device moves, is a setting of the whole owner.
 
   A report goes through these steps: the axis it moves on picks the output code (scrolling wins
   over the swap), then rotation, then inversion by the axis the report came in on, then scaling.
@@ -28,8 +32,9 @@ include: ip_zero_param.yaml
 properties:
   display-name:
     type: string
-    required: true
-    description: What a settings app calls the processor.
+    description: |
+      What a settings app calls the mode. Without it the slot is free until a settings app names
+      it, and it can be deleted again; with it the mode cannot be deleted, only reset.
 
   x-codes:
     type: array
@@ -64,7 +69,7 @@ properties:
 
   xy-swap:
     type: boolean
-    description: Send X movement as Y and Y as X.
+    description: Send X movement as Y and Y as X, by the pair of codes it came in on.
 
   x-invert:
     type: boolean
@@ -83,25 +88,8 @@ properties:
     default: 0
     description: |
       Bit n is the nth layer in keymap order; the processor passes reports through unchanged
-      while none of them is active. 0 means every layer.
+      while none of them is active and no key calls it. 0 means every layer.
 
-  temp-layer-enabled:
+  called-only:
     type: boolean
-    description: |
-      Hold `temp-layer` while the device moves. A key press turns it off, unless the key is bound
-      on that layer or plays a modifier with &kp.
-
-  temp-layer:
-    type: int
-    default: 0
-    description: The layer to hold, by its position in keymap order.
-
-  temp-layer-activation-delay-ms:
-    type: int
-    default: 100
-    description: Movement this soon after a key press does not switch the layer on.
-
-  temp-layer-deactivation-delay-ms:
-    type: int
-    default: 500
-    description: The layer goes off this long after the last movement.
+    description: Off unless a key calls it; `active-layers` is then passed over.

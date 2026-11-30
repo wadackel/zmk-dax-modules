@@ -7,7 +7,8 @@
  * the dax_combo settings instead of the zmk,combos devicetree node. Apart from the table, the
  * changes are: require_prior_idle_ms is 32 bits, the listener is named dax_combo, the file scope
  * is static so its symbols cannot clash with ZMK's combo.c, and MAX_COMBO_KEYS is the Kconfig
- * maximum rather than the longest combo. Keep the rest identical, so that a ZMK update can be
+ * maximum rather than the longest combo, and a pressed combo tells the dax mouse layer, which
+ * cannot see it among the keys. Keep the rest identical, so that a ZMK update can be
  * diffed against it. Virtual key positions start where ZMK's do, so a zmk,combos node in the same
  * build would share them.
  */
@@ -30,6 +31,9 @@
 #include <zmk/virtual_key_position.h>
 
 #include <dax/combo.h>
+#if IS_ENABLED(CONFIG_ZMK_DAX_POINTER)
+#include <dax/pointer.h>
+#endif
 
 LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 
@@ -246,6 +250,9 @@ static inline int press_combo_behavior(int combo_idx, const struct combo_cfg *co
     };
 
     last_combo_timestamp = timestamp;
+#if IS_ENABLED(CONFIG_ZMK_DAX_POINTER)
+    dax_pointer_combo_pressed(&combo->behavior);
+#endif
 
     return zmk_behavior_invoke_binding(&combo->behavior, event, true);
 }

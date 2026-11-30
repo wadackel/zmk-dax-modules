@@ -38,8 +38,33 @@ if(CONFIG_ZMK_DAX_GESTURE AND ((NOT CONFIG_ZMK_SPLIT) OR CONFIG_ZMK_SPLIT_ROLE_C
 endif()
 
 if(CONFIG_ZMK_DAX_POINTER)
-  target_sources(app PRIVATE src/pointer/pointer.c src/pointer/pointer_settings.c)
+  target_sources(app PRIVATE
+    src/pointer/pointer.c
+    src/pointer/pointer_settings.c
+    src/pointer/mouse_layer.c
+  )
+  target_sources_ifdef(CONFIG_ZMK_DAX_POINTER_MODE app PRIVATE
+    src/behaviors/behavior_dax_pointer_mode.c)
   target_sources_ifdef(CONFIG_ZMK_DAX_POINTER_TEST app PRIVATE src/test/pointer_test.c)
+
+  # The mouse layer decides on each key whether it ends the layer, and a key that makes a combo
+  # must not end it before the combo is known: a combo that calls a mode keeps the layer. So its
+  # listener goes after every combo engine and hold-tap, just before ZMK's keymap, which resolves
+  # the key; see dax_place_combo_engine below for why the order is the link order.
+  function(dax_place_mouse_layer)
+    get_target_property(sources app SOURCES)
+    list(FILTER sources EXCLUDE REGEX "/src/pointer/mouse_layer\\.c$")
+    get_target_property(mouse_layer app SOURCES)
+    list(FILTER mouse_layer INCLUDE REGEX "/src/pointer/mouse_layer\\.c$")
+    list(FIND sources "src/keymap.c" anchor)
+    if(anchor EQUAL -1)
+      message(FATAL_ERROR "zmk-dax-modules: ZMK's src/keymap.c is not in app's sources, so the "
+                          "mouse layer cannot be placed after the combos. See CMakeLists.txt.")
+    endif()
+    list(INSERT sources ${anchor} ${mouse_layer})
+    set_property(TARGET app PROPERTY SOURCES "${sources}")
+  endfunction()
+  cmake_language(DEFER DIRECTORY ${APPLICATION_SOURCE_DIR} CALL dax_place_mouse_layer)
 endif()
 
 if(CONFIG_ZMK_DAX_ENCODER)

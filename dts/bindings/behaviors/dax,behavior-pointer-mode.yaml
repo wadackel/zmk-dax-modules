@@ -1,0 +1,19 @@
+# Copyright (c) 2026 wadackel
+# SPDX-License-Identifier: MIT
+
+description: |
+  Calls a pointer mode, a dax,input-processor-pointer by its slot (its devicetree instance order),
+  so it applies in addition to its own condition: `&dax_mode_hold <slot>` while the key is
+  pressed, `&dax_mode_toggle <slot>` from one press to the next. Include
+  <behaviors/pointer_mode.dtsi>. A toggle is not stored: a restart turns it off. Pressing a call
+  does not end the mouse layer, and while any mode is called the mouse layer stays after the
+  device stops.
+
+compatible: "dax,behavior-pointer-mode"
+
+include: one_param.yaml
+
+properties:
+  toggle:
+    type: boolean
+    description: Each press turns the mode on or off, instead of on while pressed.

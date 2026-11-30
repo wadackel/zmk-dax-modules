@@ -1,0 +1,65 @@
+#include "../common.dtsi"
+#include <behaviors/pointer_mode.dtsi>
+
+// CONFIG_ZMK_DAX_POINTER_TEST_MOUSE_LAYER_CALLS (src/test/pointer_test.c) turns the mouse layer on
+// at layer 1, back 500 ms after the last movement. Movement at 1000 ms holds it, and:
+//   1100  the mode hold (position 0) is pressed: it does not end the layer
+//   2000  position 2 types D: the layer stayed past 500 ms without movement while the mode is held
+//   2200  the hold is released, which starts the 500 ms again
+//   2800  position 2 types C: the layer went off at 2700 ms
+// Movement at 3000 ms holds the layer again; the mode is held from 3100 ms, and
+//   3200  position 1 types B, which ends the layer even while a mode is held
+//   3300  position 2 types C
+/ {
+    keymap {
+        compatible = "zmk,keymap";
+        default_layer {
+            bindings = <&dax_mode_hold 0 &kp B &kp C &none>;
+        };
+        mouse_layer {
+            bindings = <&trans &trans &kp D &trans>;
+        };
+    };
+
+    pointer: pointer {
+        compatible = "dax,input-processor-pointer";
+        #input-processor-cells = <0>;
+        display-name = "Pointer";
+        x-codes = <INPUT_REL_X>;
+        y-codes = <INPUT_REL_Y>;
+    };
+
+    mock_trackball: mock_trackball {
+        compatible = "zmk,input-mock";
+        event-startup-delay = <1000>;
+        event-period = <2000>;
+        events = <INPUT_EV_REL INPUT_REL_X 1 1>, <INPUT_EV_REL INPUT_REL_X 1 1>;
+    };
+
+    trackball_listener {
+        compatible = "zmk,input-listener";
+        device = <&mock_trackball>;
+        input-processors = <&pointer>;
+    };
+};
+
+&kscan {
+    // The first event comes its delay after boot, and each one after it the delay of the one
+    // before. Position 3 (&none) only sets the clock.
+    events = <
+        ZMK_MOCK_PRESS(1,1,550)
+        ZMK_MOCK_PRESS(0,0,900)
+        ZMK_MOCK_PRESS(1,0,50)
+        ZMK_MOCK_RELEASE(1,0,150)
+        ZMK_MOCK_RELEASE(0,0,600)
+        ZMK_MOCK_PRESS(1,0,50)
+        ZMK_MOCK_RELEASE(1,0,250)
+        ZMK_MOCK_PRESS(0,0,100)
+        ZMK_MOCK_PRESS(0,1,50)
+        ZMK_MOCK_RELEASE(0,1,50)
+        ZMK_MOCK_PRESS(1,0,50)
+        ZMK_MOCK_RELEASE(1,0,50)
+        ZMK_MOCK_RELEASE(0,0,50)
+        ZMK_MOCK_RELEASE(1,1,10)
+    >;
+};

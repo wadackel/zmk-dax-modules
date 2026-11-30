@@ -94,8 +94,18 @@ config ZMK_DAX_POINTER
     depends on ZMK_POINTING
     select ZMK_DAX_SETTINGS
     help
-      dax,input-processor-pointer: scaling, rotation, swap, inversion, scrolling and a layer
-      held while the device moves, each a dax setting of the dax_pointer owner.
+      dax,input-processor-pointer: pointer modes that scale, rotate, swap, invert or turn into
+      scrolling, and a layer held while the device moves, each a dax setting of the dax_pointer
+      owner.
+
+config ZMK_DAX_POINTER_MODE
+    bool "Keys that call a pointer mode"
+    default y
+    depends on ZMK_DAX_POINTER
+    depends on DT_HAS_DAX_BEHAVIOR_POINTER_MODE_ENABLED
+    help
+      dax,behavior-pointer-mode: &dax_mode_hold and &dax_mode_toggle, from
+      <behaviors/pointer_mode.dtsi>.
 
 config ZMK_DAX_POINTER_TEST
     bool "Edit the pointer settings shortly after boot (tests only)"
@@ -113,8 +123,14 @@ config ZMK_DAX_POINTER_TEST_RELOAD
     select ZMK_DAX_SETTINGS_TEST
 
 config ZMK_DAX_POINTER_TEST_REORDER
-    bool "Moves the layers so that positions and ids differ"
+    bool "Moves the layers so that positions and ids differ, and turns the mouse layer on"
     depends on ZMK_KEYMAP_LAYER_REORDERING
+
+config ZMK_DAX_POINTER_TEST_NAMES
+    bool "Names modes, refusing a repeated name"
+
+config ZMK_DAX_POINTER_TEST_MOUSE_LAYER_CALLS
+    bool "Turns the mouse layer on, at layer 1"
 
 endchoice
 

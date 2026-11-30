@@ -1,0 +1,14 @@
+pointer test: name slot 1 Precision: 0
+pointer test: name slot 2 Precision: -22
+pointer test: name slot 2 Pointer: -22
+pointer test: name slot 2 empty: -22
+pointer test: name slot 2 with a NUL: -22
+pointer test: name slot 2 of 25 bytes: -22
+pointer test: name slot 0 Fast: 0
+pointer test: name slot 2 Pointer, once slot 0 is Fast: -22
+pointer test: name slot 2 Slow: 0
+pointer test: slot 2 reads 4 byte(s): Slow
+pointer test: unset slot 1: 0
+pointer test: slot 1 reads -2
+pointer test: name slot 1 Pointer: -22
+PASS: dax_pointer_test_setup

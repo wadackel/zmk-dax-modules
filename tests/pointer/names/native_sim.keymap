@@ -1,0 +1,54 @@
+#include "../common.dtsi"
+
+// CONFIG_ZMK_DAX_POINTER_TEST_NAMES (src/test/pointer_test.c) names the free slots 1 and 2. A name
+// another slot shows, or that another slot has from the devicetree, is refused, as is one that is
+// empty, longer than 24 bytes or holds a NUL. A free slot whose name is unset reads as empty.
+/ {
+    keymap {
+        compatible = "zmk,keymap";
+        default_layer {
+            bindings = <&none &none &none &none>;
+        };
+    };
+
+    pointer: pointer {
+        compatible = "dax,input-processor-pointer";
+        #input-processor-cells = <0>;
+        display-name = "Pointer";
+        x-codes = <INPUT_REL_X>;
+        y-codes = <INPUT_REL_Y>;
+    };
+
+    free_1: free_1 {
+        compatible = "dax,input-processor-pointer";
+        #input-processor-cells = <0>;
+        x-codes = <INPUT_REL_X>;
+        y-codes = <INPUT_REL_Y>;
+        called-only;
+    };
+
+    free_2: free_2 {
+        compatible = "dax,input-processor-pointer";
+        #input-processor-cells = <0>;
+        x-codes = <INPUT_REL_X>;
+        y-codes = <INPUT_REL_Y>;
+        called-only;
+    };
+
+    mock_trackball: mock_trackball {
+        compatible = "zmk,input-mock";
+        event-startup-delay = <1000>;
+        event-period = <20>;
+        events = <INPUT_EV_REL INPUT_REL_X 1 1>;
+    };
+
+    trackball_listener {
+        compatible = "zmk,input-listener";
+        device = <&mock_trackball>;
+        input-processors = <&pointer>, <&free_1>, <&free_2>;
+    };
+};
+
+&kscan {
+    events = <ZMK_MOCK_PRESS(0,0,1500) ZMK_MOCK_RELEASE(0,0,10)>;
+};

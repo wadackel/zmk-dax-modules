@@ -1,0 +1,81 @@
+#include "../common.dtsi"
+#include <behaviors/pointer_mode.dtsi>
+
+// CONFIG_ZMK_DAX_POINTER_TEST_MOUSE_LAYER_CALLS (src/test/pointer_test.c) turns the mouse layer on
+// at layer 1, back 500 ms after the last movement. Movement at 1000 ms holds it, and:
+//   1110  positions 0 and 1 make the combo that holds a mode: the layer stays
+//   2000  position 2 types D: the layer stayed while the combo held the mode
+// Movement at 3000 ms holds the layer again, and:
+//   3110  positions 3 and 4 make the combo that types H, which ends the layer
+//   3200  position 2 types C
+/ {
+    runtime_combo_defaults {
+        compatible = "dax,runtime-combo-defaults";
+
+        hold_mode {
+            slot = <0>;
+            key-positions = <0 1>;
+            bindings = <&dax_mode_hold 0>;
+        };
+
+        type_h {
+            slot = <1>;
+            key-positions = <3 4>;
+            bindings = <&kp H>;
+        };
+    };
+
+    keymap {
+        compatible = "zmk,keymap";
+        default_layer {
+            bindings = <&kp A &kp B &kp C &kp E &kp G &none>;
+        };
+        mouse_layer {
+            bindings = <&trans &trans &kp D &trans &trans &trans>;
+        };
+    };
+
+    pointer: pointer {
+        compatible = "dax,input-processor-pointer";
+        #input-processor-cells = <0>;
+        display-name = "Pointer";
+        x-codes = <INPUT_REL_X>;
+        y-codes = <INPUT_REL_Y>;
+    };
+
+    mock_trackball: mock_trackball {
+        compatible = "zmk,input-mock";
+        event-startup-delay = <1000>;
+        event-period = <2000>;
+        events = <INPUT_EV_REL INPUT_REL_X 1 1>, <INPUT_EV_REL INPUT_REL_X 1 1>;
+    };
+
+    trackball_listener {
+        compatible = "zmk,input-listener";
+        device = <&mock_trackball>;
+        input-processors = <&pointer>;
+    };
+};
+
+&kscan {
+    rows = <1>;
+    columns = <6>;
+    // The first event comes its delay after boot, and each one after it the delay of the one
+    // before. Position 5 (&none) only sets the clock.
+    events = <
+        ZMK_MOCK_PRESS(0,5,550)
+        ZMK_MOCK_PRESS(0,0,10)
+        ZMK_MOCK_PRESS(0,1,890)
+        ZMK_MOCK_PRESS(0,2,50)
+        ZMK_MOCK_RELEASE(0,2,50)
+        ZMK_MOCK_RELEASE(0,0,10)
+        ZMK_MOCK_RELEASE(0,1,990)
+        ZMK_MOCK_PRESS(0,3,10)
+        ZMK_MOCK_PRESS(0,4,40)
+        ZMK_MOCK_RELEASE(0,3,10)
+        ZMK_MOCK_RELEASE(0,4,40)
+        ZMK_MOCK_PRESS(0,2,50)
+        ZMK_MOCK_RELEASE(0,2,50)
+        ZMK_MOCK_RELEASE(0,5,10)
+    >;
+};

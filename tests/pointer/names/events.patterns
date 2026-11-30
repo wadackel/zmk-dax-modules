@@ -1,0 +1,2 @@
+s/.*pointer test: /pointer test: /p
+s/.*PASS:/PASS:/p

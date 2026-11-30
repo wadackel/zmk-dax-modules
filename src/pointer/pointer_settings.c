@@ -2,9 +2,9 @@
  * Copyright (c) 2026 wadackel
  * SPDX-License-Identifier: MIT
  *
- * The pointer processors' values as typed dax settings of the `dax_pointer` owner, one slot per
- * processor. The devicetree values are the defaults, and the keys and their forms are listed in
- * proto/dax/settings/settings.proto.
+ * The pointer modes' values as typed dax settings of the `dax_pointer` owner, one slot per
+ * processor, and the mouse layer's, one slot each. The devicetree values are the defaults, and the
+ * keys and their forms are listed in proto/dax/settings/settings.proto.
  */
 
 #include <string.h>
@@ -69,13 +69,29 @@ VALUE_DEFAULT(x_invert_default, put_bool, x_invert)
 VALUE_DEFAULT(y_invert_default, put_bool, y_invert)
 VALUE_DEFAULT(xy_to_scroll_default, put_bool, xy_to_scroll)
 VALUE_DEFAULT(layers_default, put_int32, layers)
-VALUE_DEFAULT(temp_layer_on_default, put_bool, temp_layer_on)
-VALUE_DEFAULT(temp_layer_default, put_int32, temp_layer)
-VALUE_DEFAULT(temp_layer_after_ms_default, put_int32, temp_layer_after_ms)
-VALUE_DEFAULT(temp_layer_back_ms_default, put_int32, temp_layer_back_ms)
+VALUE_DEFAULT(called_only_default, put_bool, called_only)
 
+/* The mouse layer has no devicetree node: it is off until a settings app turns it on. */
+static const struct dax_mouse_layer_values mouse_layer_defaults = {
+    .on = false, .layer = 0, .after_ms = 100, .back_ms = 500};
+
+#define MOUSE_LAYER_DEFAULT(name, put, field)                                                      \
+    static int name(uint16_t slot, uint8_t *buf, size_t size) {                                    \
+        ARG_UNUSED(slot);                                                                          \
+        return put(mouse_layer_defaults.field, buf, size);                                         \
+    }
+
+MOUSE_LAYER_DEFAULT(mouse_layer_on_default, put_bool, on)
+MOUSE_LAYER_DEFAULT(mouse_layer_default, put_int32, layer)
+MOUSE_LAYER_DEFAULT(mouse_layer_after_ms_default, put_int32, after_ms)
+MOUSE_LAYER_DEFAULT(mouse_layer_back_ms_default, put_int32, back_ms)
+
+/* A free slot has no name until a settings app gives it one: then it is a mode. */
 static int name_default(uint16_t slot, uint8_t *buf, size_t size) {
     const char *name = dax_pointer_name(slot);
+    if (name == NULL) {
+        return -ENOENT;
+    }
     size_t len = strlen(name);
     if (len > size) {
         return -ENOSPC;
@@ -83,6 +99,8 @@ static int name_default(uint16_t slot, uint8_t *buf, size_t size) {
     memcpy(buf, name, len);
     return len;
 }
+
+static int validate_name(uint16_t slot, const uint8_t *data, size_t len);
 
 #define NUMBER_TYPE(name, _min, _max, _default)                                                    \
     static const struct dax_setting_type name = {                                                  \
@@ -100,12 +118,13 @@ FLAG_TYPE(x_invert_type, x_invert_default);
 FLAG_TYPE(y_invert_type, y_invert_default);
 FLAG_TYPE(xy_to_scroll_type, xy_to_scroll_default);
 NUMBER_TYPE(layers_type, 0, INT32_MAX, layers_default);
-FLAG_TYPE(temp_layer_on_type, temp_layer_on_default);
-NUMBER_TYPE(temp_layer_type, 0, ZMK_KEYMAP_LAYERS_LEN - 1, temp_layer_default);
-NUMBER_TYPE(temp_layer_after_ms_type, 0, 60000, temp_layer_after_ms_default);
-NUMBER_TYPE(temp_layer_back_ms_type, 0, 60000, temp_layer_back_ms_default);
+FLAG_TYPE(called_only_type, called_only_default);
+FLAG_TYPE(mouse_layer_on_type, mouse_layer_on_default);
+NUMBER_TYPE(mouse_layer_type, 0, ZMK_KEYMAP_LAYERS_LEN - 1, mouse_layer_default);
+NUMBER_TYPE(mouse_layer_after_ms_type, 0, 60000, mouse_layer_after_ms_default);
+NUMBER_TYPE(mouse_layer_back_ms_type, 0, 60000, mouse_layer_back_ms_default);
 static const struct dax_setting_type name_type = {
-    .kind = DAX_SETTING_BYTES, .read_only = true, .default_value = name_default};
+    .kind = DAX_SETTING_BYTES, .default_value = name_default, .validate = validate_name};
 
 #define POINTER_SETTING(name, key, size, type)                                                     \
     DAX_SETTING_DEFINE_TYPED_SLOTS(name, DAX_POINTER_SUBSYSTEM_ID, key, DAX_POINTER_COUNT, size,  \
@@ -120,12 +139,48 @@ POINTER_SETTING(dax_pointer_x_invert, "x_invert", 1, x_invert_type);
 POINTER_SETTING(dax_pointer_y_invert, "y_invert", 1, y_invert_type);
 POINTER_SETTING(dax_pointer_xy_to_scroll, "xy_to_scroll", 1, xy_to_scroll_type);
 POINTER_SETTING(dax_pointer_layers, "layers", sizeof(int32_t), layers_type);
-POINTER_SETTING(dax_pointer_temp_layer_on, "temp_layer_on", 1, temp_layer_on_type);
-POINTER_SETTING(dax_pointer_temp_layer, "temp_layer", sizeof(int32_t), temp_layer_type);
-POINTER_SETTING(dax_pointer_temp_layer_after_ms, "temp_layer_after_ms", sizeof(int32_t),
-                temp_layer_after_ms_type);
-POINTER_SETTING(dax_pointer_temp_layer_back_ms, "temp_layer_back_ms", sizeof(int32_t),
-                temp_layer_back_ms_type);
+POINTER_SETTING(dax_pointer_called_only, "called_only", 1, called_only_type);
+
+#define MOUSE_LAYER_SETTING(name, key, size, type)                                                 \
+    DAX_SETTING_DEFINE_TYPED(name, DAX_POINTER_SUBSYSTEM_ID, key, size, &type)
+
+MOUSE_LAYER_SETTING(dax_mouse_layer_on, "mouse_layer_on", 1, mouse_layer_on_type);
+MOUSE_LAYER_SETTING(dax_mouse_layer, "mouse_layer", sizeof(int32_t), mouse_layer_type);
+MOUSE_LAYER_SETTING(dax_mouse_layer_after_ms, "mouse_layer_after_ms", sizeof(int32_t),
+                    mouse_layer_after_ms_type);
+MOUSE_LAYER_SETTING(dax_mouse_layer_back_ms, "mouse_layer_back_ms", sizeof(int32_t),
+                    mouse_layer_back_ms_type);
+
+/* The name a slot shows, read without checking it, so that checking one name never reads
+ * another through its own check. The length, or 0 when the slot has none. */
+static size_t shown_name(uint16_t slot, uint8_t *buf, size_t size) {
+    int len = dax_setting_get(&dax_pointer_name_setting, slot, buf, size);
+    if (len < 0) {
+        len = name_default(slot, buf, size);
+    }
+    return len < 0 ? 0 : len;
+}
+
+/* A name is 1 to DAX_POINTER_NAME_SIZE bytes without a NUL, and no other slot shows it or has it
+ * from the devicetree, so a reset to a devicetree name never repeats one. */
+static int validate_name(uint16_t slot, const uint8_t *data, size_t len) {
+    if (len == 0 || len > DAX_POINTER_NAME_SIZE || memchr(data, '\0', len) != NULL) {
+        return -EINVAL;
+    }
+    for (uint16_t other = 0; other < DAX_POINTER_COUNT; other++) {
+        if (other == slot) {
+            continue;
+        }
+        uint8_t name[DAX_POINTER_NAME_SIZE];
+        size_t name_len = shown_name(other, name, sizeof(name));
+        const char *given = dax_pointer_name(other);
+        if ((name_len == len && memcmp(name, data, len) == 0) ||
+            (given != NULL && strlen(given) == len && memcmp(given, data, len) == 0)) {
+            return -EINVAL;
+        }
+    }
+    return 0;
+}
 
 /* An unset slot, or one whose stored value its type refuses, reads as its default. */
 static void read_slot(uint16_t slot, struct dax_pointer_values *values) {
@@ -140,12 +195,17 @@ static void read_slot(uint16_t slot, struct dax_pointer_values *values) {
         .y_invert = dax_setting_read_bool(&dax_pointer_y_invert, slot, d.y_invert),
         .xy_to_scroll = dax_setting_read_bool(&dax_pointer_xy_to_scroll, slot, d.xy_to_scroll),
         .layers = dax_setting_read_int32(&dax_pointer_layers, slot, d.layers),
-        .temp_layer_on = dax_setting_read_bool(&dax_pointer_temp_layer_on, slot, d.temp_layer_on),
-        .temp_layer = dax_setting_read_int32(&dax_pointer_temp_layer, slot, d.temp_layer),
-        .temp_layer_after_ms =
-            dax_setting_read_int32(&dax_pointer_temp_layer_after_ms, slot, d.temp_layer_after_ms),
-        .temp_layer_back_ms =
-            dax_setting_read_int32(&dax_pointer_temp_layer_back_ms, slot, d.temp_layer_back_ms),
+        .called_only = dax_setting_read_bool(&dax_pointer_called_only, slot, d.called_only),
+    };
+}
+
+static void read_mouse_layer(struct dax_mouse_layer_values *values) {
+    const struct dax_mouse_layer_values *d = &mouse_layer_defaults;
+    *values = (struct dax_mouse_layer_values){
+        .on = dax_setting_read_bool(&dax_mouse_layer_on, 0, d->on),
+        .layer = dax_setting_read_int32(&dax_mouse_layer, 0, d->layer),
+        .after_ms = dax_setting_read_int32(&dax_mouse_layer_after_ms, 0, d->after_ms),
+        .back_ms = dax_setting_read_int32(&dax_mouse_layer_back_ms, 0, d->back_ms),
     };
 }
 
@@ -156,6 +216,9 @@ static void refresh_work_handler(struct k_work *work) {
         read_slot(slot, &values);
         dax_pointer_apply(slot, &values);
     }
+    struct dax_mouse_layer_values mouse_layer;
+    read_mouse_layer(&mouse_layer);
+    dax_mouse_layer_apply(&mouse_layer);
 }
 
 static K_WORK_DEFINE(refresh_work, refresh_work_handler);

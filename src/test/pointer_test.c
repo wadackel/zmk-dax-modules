@@ -21,7 +21,6 @@ LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 
 static void log_result(const char *what, int ret) { LOG_INF("pointer test: %s: %d", what, ret); }
 
-#if !IS_ENABLED(CONFIG_ZMK_DAX_POINTER_TEST_REORDER)
 static const struct dax_setting *find(const char *key) {
     STRUCT_SECTION_FOREACH(dax_setting, setting) {
         if (strcmp(setting->owner, DAX_POINTER_SUBSYSTEM_ID) == 0 &&
@@ -33,23 +32,30 @@ static const struct dax_setting *find(const char *key) {
 }
 
 /* As the dax_settings RPC writes: checked against the type, then set in RAM. */
-static int write_int32(const char *key, int32_t value) {
+static int write_bytes(const char *key, uint16_t slot, const void *bytes, size_t len) {
     const struct dax_setting *setting = find(key);
-    uint8_t bytes[4];
-    sys_put_le32(value, bytes);
-    int ret = setting ? dax_setting_check(setting, 0, bytes, sizeof(bytes)) : -ENOENT;
-    return ret ?: dax_setting_set(setting, 0, bytes, sizeof(bytes));
+    int ret = setting ? dax_setting_check(setting, slot, bytes, len) : -ENOENT;
+    return ret ?: dax_setting_set(setting, slot, bytes, len);
 }
 
-#if IS_ENABLED(CONFIG_ZMK_DAX_POINTER_TEST_RELOAD)
-static int write_bool(const char *key, bool value) {
-    const struct dax_setting *setting = find(key);
-    uint8_t byte = value;
-    int ret = setting ? dax_setting_check(setting, 0, &byte, 1) : -ENOENT;
-    return ret ?: dax_setting_set(setting, 0, &byte, 1);
+static int __unused write_slot_int32(const char *key, uint16_t slot, int32_t value) {
+    uint8_t bytes[4];
+    sys_put_le32(value, bytes);
+    return write_bytes(key, slot, bytes, sizeof(bytes));
 }
-#endif
-#endif
+
+static int __unused write_int32(const char *key, int32_t value) {
+    return write_slot_int32(key, 0, value);
+}
+
+static int __unused write_bool(const char *key, bool value) {
+    uint8_t byte = value;
+    return write_bytes(key, 0, &byte, 1);
+}
+
+static int __unused write_name(uint16_t slot, const char *name) {
+    return write_bytes("name", slot, name, strlen(name));
+}
 
 #if IS_ENABLED(CONFIG_ZMK_DAX_POINTER_TEST_EDIT_DISCARD)
 /* tests/pointer/edit-discard reports right 2 at 1000 ms and again at 2000 ms. */
@@ -98,11 +104,46 @@ static int setup(void) {
 
 static void after_setup(void) {}
 #elif IS_ENABLED(CONFIG_ZMK_DAX_POINTER_TEST_REORDER)
-/* tests/pointer/temp-layer holds the layer at position 1. Moving that layer to the end puts the
+/* tests/pointer/mouse-layer holds the layer at position 1. Moving that layer to the end puts the
  * layer with id 2 at position 1, so holding id 1 instead would show in the keys. */
 static int setup(void) {
     log_result("move layer 1 to 2", zmk_keymap_move_layer(1, 2));
     LOG_INF("pointer test: position 1 is layer id %u", zmk_keymap_layer_index_to_id(1));
+    log_result("write mouse_layer_on", write_bool("mouse_layer_on", true));
+    log_result("write mouse_layer 1", write_int32("mouse_layer", 1));
+    log_result("write mouse_layer_back_ms 2000", write_int32("mouse_layer_back_ms", 2000));
+    return 0;
+}
+
+static void after_setup(void) {}
+#elif IS_ENABLED(CONFIG_ZMK_DAX_POINTER_TEST_NAMES)
+/* tests/pointer/names: slot 0 is "Pointer" from the devicetree, slots 1 and 2 are free. */
+static int setup(void) {
+    log_result("name slot 1 Precision", write_name(1, "Precision"));
+    log_result("name slot 2 Precision", write_name(2, "Precision"));
+    log_result("name slot 2 Pointer", write_name(2, "Pointer"));
+    log_result("name slot 2 empty", write_bytes("name", 2, "", 0));
+    log_result("name slot 2 with a NUL", write_bytes("name", 2, "a\0b", 3));
+    log_result("name slot 2 of 25 bytes", write_name(2, "abcdefghijklmnopqrstuvwxy"));
+    log_result("name slot 0 Fast", write_name(0, "Fast"));
+    log_result("name slot 2 Pointer, once slot 0 is Fast", write_name(2, "Pointer"));
+    log_result("name slot 2 Slow", write_name(2, "Slow"));
+    uint8_t name[DAX_POINTER_NAME_SIZE + 1] = {0};
+    int len = dax_setting_read(find("name"), 2, name, DAX_POINTER_NAME_SIZE, NULL);
+    LOG_INF("pointer test: slot 2 reads %d byte(s): %s", len, len > 0 ? (char *)name : "");
+    log_result("unset slot 1", dax_setting_unset(find("name"), 1));
+    len = dax_setting_read(find("name"), 1, name, DAX_POINTER_NAME_SIZE, NULL);
+    LOG_INF("pointer test: slot 1 reads %d", len);
+    log_result("name slot 1 Pointer", write_name(1, "Pointer"));
+    return 0;
+}
+
+static void after_setup(void) {}
+#elif IS_ENABLED(CONFIG_ZMK_DAX_POINTER_TEST_MOUSE_LAYER_CALLS)
+/* tests/pointer/mouse-layer-calls holds layer 1 while the device moves. */
+static int setup(void) {
+    log_result("write mouse_layer_on", write_bool("mouse_layer_on", true));
+    log_result("write mouse_layer 1", write_int32("mouse_layer", 1));
     return 0;
 }
 

@@ -1,0 +1,15 @@
+/ {
+    behaviors {
+        dax_mode_hold: dax_mode_hold {
+            compatible = "dax,behavior-pointer-mode";
+            #binding-cells = <1>;
+            display-name = "Hold Pointer Mode";
+        };
+        dax_mode_toggle: dax_mode_toggle {
+            compatible = "dax,behavior-pointer-mode";
+            #binding-cells = <1>;
+            display-name = "Toggle Pointer Mode";
+            toggle;
+        };
+    };
+};
