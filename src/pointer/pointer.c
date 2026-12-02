@@ -84,13 +84,9 @@ static bool on_active_layer(uint32_t layers) {
     if (layers == 0) {
         return true;
     }
-    for (zmk_keymap_layer_index_t index = 0; index < ZMK_KEYMAP_LAYERS_LEN && index < 32;
-         index++) {
-        if (!(layers & BIT(index))) {
-            continue;
-        }
+    for (zmk_keymap_layer_index_t index = 0; index < ZMK_KEYMAP_LAYERS_LEN; index++) {
         zmk_keymap_layer_id_t id = zmk_keymap_layer_index_to_id(index);
-        if (id != ZMK_KEYMAP_LAYER_ID_INVAL && zmk_keymap_layer_active(id)) {
+        if (id < 32 && (layers & BIT(id)) && zmk_keymap_layer_active(id)) {
             return true;
         }
     }

@@ -25,26 +25,27 @@
 //     x_invert               BOOL, by the axis a report came in on, before the swap
 //     y_invert               BOOL, the same
 //     xy_to_scroll           BOOL, wins over xy_swap
-//     layers                 INT32 0..INT32_MAX, bit n is the nth layer in keymap order; 0 is every
-//                                       layer
+//     layers                 INT32 0..INT32_MAX, bit n is the layer with id n; 0 is every layer
 //     called_only            BOOL, off unless a key calls it; `layers` is then passed over
 //     mouse_layer_on         1 slot     BOOL, default off: hold `mouse_layer` while the device moves,
 //                                       and while a key calls a mode. A key or a combo ends it
 //                                       unless it is bound on that layer, plays a modifier with
 //                                       &kp or calls a mode.
-//     mouse_layer            1 slot     INT32 0..the number of layers - 1, default 0: a layer
-//                                       position in keymap order, not a layer id
+//     mouse_layer            1 slot     INT32 0..the number of layers - 1, default 0: a layer id,
+//                                       not its position in keymap order
 //     mouse_layer_after_ms   1 slot     INT32 0..60000, default 100
 //     mouse_layer_back_ms    1 slot     INT32 0..60000, default 500
 //
 //   dax_encoder
 //     sensor_name            a slot a sensor in zmk,keymap-sensors order, BYTES, read only: the
 //                              sensor's node name
-//     binding                a slot a sensor, layer and direction: slot = (sensor x the number of
-//                              layers + layer id) x 2 + direction (0 clockwise, 1 counterclockwise).
+//     binding                a slot a sensor, layer and direction: slot = (layer id x the number of
+//                              sensors + sensor) x 2 + direction (0 clockwise, 1 counterclockwise).
 //                              The layer is a layer id, not its position in keymap order: ZMK plays
-//                              a sensor by layer id. The number of layers is the slot count divided
-//                              by 2 x the sensors, which a keymap lists fewer of once one is removed.
+//                              a sensor by layer id. The number of sensors is that of sensor_name.
+//                              A build before this order counted the sensor first, so on a keyboard
+//                              with two sensors a binding it saved is read as another sensor's or
+//                              layer's: reset every binding and save before moving to this order.
 //                              BYTES, little-endian:
 //                              12 bytes  behavior local id (2), param1 (4), param2 (4), tap_ms (2,
 //                                        0..1000)
@@ -59,8 +60,8 @@
 //     partial_ms             1 slot     INT32 0..10000, 0 turns it off
 //     eager                  1 slot     BOOL
 //     profile_name           a slot a profile, BYTES, read only: the profile's node name
-//     profile_layers         a slot a profile, INT32 0..INT32_MAX, bit n is the nth layer in keymap
-//                                       order (so the 32nd layer cannot be named)
+//     profile_layers         a slot a profile, INT32 0..INT32_MAX, bit n is the layer with id n (so
+//                                       id 31 cannot be named)
 //     profile_require        a slot a profile, INT32 0..INT32_MAX, the same bits
 //     profile_suppress       a slot a profile, BOOL
 //     gesture                CONFIG_ZMK_DAX_GESTURE_MAX_GESTURES slots, BYTES, little-endian:

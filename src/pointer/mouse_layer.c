@@ -38,7 +38,7 @@ static atomic_t last_keypress_ms;
 static atomic_t last_move_ms;
 /* Read by the input thread; changed only on the system work queue, as is `active_layer_id`. */
 static atomic_t layer_active;
-/* The id switched on, so the same layer goes off even if the keymap was reordered since. */
+/* The id switched on, so the same layer goes off even if the setting changed since. */
 static zmk_keymap_layer_id_t active_layer_id;
 
 static uint32_t now_ms(void) { return k_uptime_get_32(); }
@@ -80,6 +80,15 @@ static void deactivate_work_handler(struct k_work *work) {
     layer_off();
 }
 
+static bool layer_in_keymap(zmk_keymap_layer_id_t id) {
+    for (int index = 0; index < ZMK_KEYMAP_LAYERS_LEN; index++) {
+        if (zmk_keymap_layer_index_to_id(index) == id) {
+            return true;
+        }
+    }
+    return false;
+}
+
 static void activate_work_handler(struct k_work *work) {
     ARG_UNUSED(work);
     if (atomic_get(&layer_active)) {
@@ -89,11 +98,9 @@ static void activate_work_handler(struct k_work *work) {
     if (!now.on) {
         return;
     }
-    zmk_keymap_layer_id_t id = now.layer < ZMK_KEYMAP_LAYERS_LEN
-                                   ? zmk_keymap_layer_index_to_id(now.layer)
-                                   : ZMK_KEYMAP_LAYER_ID_INVAL;
-    /* A position past the keymap, or of a removed layer: no layer to hold. */
-    if (id == ZMK_KEYMAP_LAYER_ID_INVAL) {
+    zmk_keymap_layer_id_t id = now.layer;
+    /* A removed or reserved layer is in no position: there is no layer to hold. */
+    if (!layer_in_keymap(id)) {
         return;
     }
     int ret = zmk_keymap_layer_activate(id, false);

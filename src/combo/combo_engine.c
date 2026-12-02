@@ -8,7 +8,8 @@
  * changes are: require_prior_idle_ms is 32 bits, the listener is named dax_combo, the file scope
  * is static so its symbols cannot clash with ZMK's combo.c, and MAX_COMBO_KEYS is the Kconfig
  * maximum rather than the longest combo, and a pressed combo tells the dax mouse layer, which
- * cannot see it among the keys. Keep the rest identical, so that a ZMK update can be
+ * cannot see it among the keys, and the layer mask names layer ids, as ZMK's input listener
+ * overrides do, rather than positions. Keep the rest identical, so that a ZMK update can be
  * diffed against it. Virtual key positions start where ZMK's do, so a zmk,combos node in the same
  * build would share them.
  */
@@ -113,7 +114,7 @@ static bool combo_active_on_layer(const struct combo_cfg *combo, uint8_t layer) 
         return true;
     }
 
-    return combo->layer_mask & BIT(layer);
+    return combo->layer_mask & BIT(zmk_keymap_layer_index_to_id(layer));
 }
 
 static bool is_quick_tap(const struct combo_cfg *combo, int64_t timestamp) {

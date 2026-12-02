@@ -30,9 +30,11 @@
 LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 
 BUILD_ASSERT(ZMK_KEYMAP_HAS_SENSORS, "dax,behavior-encoder needs a zmk,keymap-sensors node");
-BUILD_ASSERT(DT_CHILD_NUM(DT_INST(0, zmk_keymap)) == DT_CHILD_NUM_STATUS_OKAY(DT_INST(0, zmk_keymap)),
+BUILD_ASSERT(IS_ENABLED(CONFIG_ZMK_KEYMAP_LAYER_REORDERING) ||
+                 DT_CHILD_NUM(DT_INST(0, zmk_keymap)) ==
+                     DT_CHILD_NUM_STATUS_OKAY(DT_INST(0, zmk_keymap)),
              "Remove a layer instead of disabling it: without layer reordering ZMK_KEYMAP_LAYERS_LEN "
-             "counts enabled layers only, while ZMK's zmk_sensor_keymap has a row for every one");
+             "counts enabled layers only, while the instances below have a row for every one");
 
 struct encoder_config {
     struct zmk_behavior_binding cw;
@@ -62,7 +64,7 @@ static const struct device *const instances[ZMK_KEYMAP_LAYERS_LEN][ZMK_KEYMAP_SE
 
 static const struct device *instance_of(uint16_t slot) {
     uint16_t place = slot / 2;
-    return instances[place % ZMK_KEYMAP_LAYERS_LEN][place / ZMK_KEYMAP_LAYERS_LEN];
+    return instances[place / ZMK_KEYMAP_SENSORS_LEN][place % ZMK_KEYMAP_SENSORS_LEN];
 }
 
 static const struct zmk_behavior_binding *devicetree_binding(const struct encoder_config *cfg,

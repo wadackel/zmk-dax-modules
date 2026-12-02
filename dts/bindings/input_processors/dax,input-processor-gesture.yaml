@@ -70,13 +70,14 @@ child-binding:
       type: array
       required: true
       description: |
-        Layer positions, in keymap order, that make this profile apply. Layer 0 is always
-        active, so a profile on it applies whenever no higher profile does.
+        Layer ids (devicetree order) that make this profile apply. Layer 0 is always
+        active, so a profile on it applies whenever no higher profile does. Among the active
+        layers, the one highest in keymap order chooses the profile.
 
     require-layers:
       type: array
       description: |
-        Layers that must all be active as well. Lets two profiles share a trigger layer and
+        Layer ids that must all be active as well. Lets two profiles share a trigger layer and
         differ by what else is on, with the more specific one declared first.
 
     suppress-movement:

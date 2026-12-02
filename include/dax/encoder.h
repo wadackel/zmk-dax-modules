@@ -22,7 +22,9 @@ enum dax_encoder_direction {
     DAX_ENCODER_CCW = 1,
 };
 
-/* A sensor, a layer by id (not by position) and a direction, as a slot of `binding`. */
+/* A sensor, a layer by id (not by position) and a direction, as a slot of `binding`. The layer
+ * id is the outer count, so a keymap that gains layers keeps every slot it had: the sensor count
+ * is fixed by the board, while reserved layers may be added. */
 #define DAX_ENCODER_SLOT(sensor, layer_id, direction)                                              \
-    (((sensor) * ZMK_KEYMAP_LAYERS_LEN + (layer_id)) * 2 + (direction))
+    (((layer_id) * ZMK_KEYMAP_SENSORS_LEN + (sensor)) * 2 + (direction))
 #define DAX_ENCODER_SLOT_COUNT (ZMK_KEYMAP_SENSORS_LEN * ZMK_KEYMAP_LAYERS_LEN * 2)

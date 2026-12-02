@@ -29,6 +29,7 @@ enum dax_combo_slow_release_override {
 struct dax_combo_config {
     bool enabled;
     uint8_t key_position_len;
+    /* Bit n is the layer with id n; 0 means every layer. */
     uint32_t layer_mask;
     /* behavior_dev is NULL when behavior_id names no behavior in this build. */
     struct zmk_behavior_binding behavior;

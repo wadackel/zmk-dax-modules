@@ -1,0 +1,9 @@
+encoder test: binding slots: 8
+encoder test: slot 4, reserved layer sensor 0 cw: transparent
+encoder test: write E to slot 2, layer 0 sensor 1 cw: 0
+encoder test: write F to slot 6, reserved layer sensor 1 cw: 0
+PASS: dax_encoder_test_setup
+pressed: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
+pressed: usage_page 0x07 keycode 0x08 implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x08 implicit_mods 0x00 explicit_mods 0x00

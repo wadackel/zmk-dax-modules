@@ -27,7 +27,7 @@ child-binding:
       description: The single behavior binding invoked when the combo fires.
     layers:
       type: array
-      description: Layers the combo is active on. Omit for all layers.
+      description: Layer ids (devicetree order) the combo is active on. Omit for all layers.
     slow-release:
       type: boolean
       description: Overrides the global slow-release setting to "on" for this combo.

@@ -163,6 +163,9 @@ config ZMK_DAX_ENCODER_TEST_RELOAD
     bool "Saves, then reads the settings from flash again"
     select ZMK_DAX_SETTINGS_TEST
 
+config ZMK_DAX_ENCODER_TEST_RESERVED_LAYERS
+    bool "Writes slots by number on a keymap with two sensors and a reserved layer"
+
 endchoice
 
 config ZMK_DAX_COMBO

@@ -1,9 +1,9 @@
 #include "../common.dtsi"
 
 // The test moves the layer at position 1 (id 1) to the end, so position 1 is the layer with id 2,
-// and turns the mouse layer on at position 1, back 2000 ms after the last movement. Movement at
-// 1000 ms holds position 1. Then the keys at 1150-1500 ms type:
-//   D       position 0 is bound on the held layer (id 1 would type C)
+// and turns the mouse layer on for id 2, back 2000 ms after the last movement. Movement at
+// 1000 ms holds id 2. Then the keys at 1150-1500 ms type:
+//   D       position 0 is bound on the held layer (position 2, id 1, would type C)
 //   LSHIFT  position 1 is transparent there and resolves to a modifier, which keeps the layer
 //   B       position 2 resolves to a plain key, which ends the layer
 //   A       position 0 again, now from the default layer

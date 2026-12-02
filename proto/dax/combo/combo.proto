@@ -40,6 +40,7 @@ message Combo {
     string name = 2;
     repeated uint32 key_positions = 3;
     BehaviorBinding behavior = 4;
+    // Bit n is the layer with id n; 0 means every layer.
     uint32 layer_mask = 6;
     bool enabled = 8;
     // 0 means inherit the global timeout.
@@ -66,6 +67,7 @@ message SetComboRequest {
     uint32 index = 1;
     repeated uint32 key_positions = 2;
     BehaviorBinding behavior = 3;
+    // Bit n is the layer with id n; 0 means every layer.
     uint32 layer_mask = 5;
     bool enabled = 7;
     reserved 8;

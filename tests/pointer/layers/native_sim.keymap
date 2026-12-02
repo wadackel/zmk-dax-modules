@@ -1,6 +1,6 @@
 #include "../common.dtsi"
 
-// Active only on the layer at position 1: right 5 at 1000 ms passes unchanged, and right 5 at
+// Active only on the layer with id 1: right 5 at 1000 ms passes unchanged, and right 5 at
 // 2000 ms, while &mo 1 is held (1500 to 3000 ms), is doubled.
 / {
     keymap {
