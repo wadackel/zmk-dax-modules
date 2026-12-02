@@ -1,0 +1,42 @@
+#include "../common.dtsi"
+
+// The test writes x3 at 5000 counts/s on a straight line, from x1 at rest, after refusing factors,
+// speeds and curves out of range. X 50 from rest counts as moved over 100 ms (500/s, x1.2): 60. X
+// 50 21 ms later is measured with the first over 121 ms (826/s, x1.33): 66, with 50/100 left over.
+// Then the test divides by 2, which drops that remainder: X 50 (100 over 42 ms, 2380/s, x1.95)
+// is 9750/200: 48, where the 50 left over would have made it 49.
+/ {
+    keymap {
+        compatible = "zmk,keymap";
+        default_layer {
+            bindings = <&none &none &none &none>;
+        };
+    };
+
+    edited: edited {
+        compatible = "dax,input-processor-pointer";
+        #input-processor-cells = <0>;
+        display-name = "Edited";
+        x-codes = <INPUT_REL_X>;
+        y-codes = <INPUT_REL_Y>;
+        track-remainders;
+    };
+
+    mock: mock {
+        compatible = "zmk,input-mock";
+        event-startup-delay = <1000>;
+        event-period = <20>;
+        events = <INPUT_EV_REL INPUT_REL_X 50 1>, <INPUT_EV_REL INPUT_REL_X 50 1>,
+                 <INPUT_EV_REL INPUT_REL_X 50 1>;
+    };
+
+    listener {
+        compatible = "zmk,input-listener";
+        device = <&mock>;
+        input-processors = <&edited>;
+    };
+};
+
+&kscan {
+    events = <ZMK_MOCK_PRESS(0,0,1250) ZMK_MOCK_RELEASE(0,0,10)>;
+};

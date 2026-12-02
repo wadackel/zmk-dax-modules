@@ -148,6 +148,31 @@ static int setup(void) {
 }
 
 static void after_setup(void) {}
+#elif IS_ENABLED(CONFIG_ZMK_DAX_POINTER_TEST_ACCELERATION)
+/* tests/pointer/acceleration-settings reports X 50 at about 1000 ms, 1021 ms and 1042 ms. */
+static int setup(void) {
+    log_result("write accel_min 0", write_int32("accel_min", 0));
+    log_result("write accel_max 1001", write_int32("accel_max", 1001));
+    log_result("write accel_min 1001", write_int32("accel_min", 1001));
+    log_result("write accel_speed -1", write_int32("accel_speed", -1));
+    log_result("write accel_speed 1000001", write_int32("accel_speed", 1000001));
+    log_result("write accel_curve -1", write_int32("accel_curve", -1));
+    log_result("write accel_curve 2", write_int32("accel_curve", 2));
+    log_result("write accel_max 300", write_int32("accel_max", 300));
+    log_result("write accel_speed 5000", write_int32("accel_speed", 5000));
+    log_result("write accel_curve 1", write_int32("accel_curve", 1));
+    return 0;
+}
+
+static void divide_handler(struct k_work *work) {
+    ARG_UNUSED(work);
+    log_result("write scale_div 2", write_int32("scale_div", 2));
+}
+
+static K_WORK_DELAYABLE_DEFINE(divide_work, divide_handler);
+
+/* Between the second report and the third. */
+static void after_setup(void) { k_work_schedule(&divide_work, K_TIMEOUT_ABS_MS(1030)); }
 #endif
 
 static void run_setup(struct k_work *work) {

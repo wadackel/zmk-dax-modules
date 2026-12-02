@@ -35,7 +35,26 @@ struct dax_pointer_values {
     uint32_t layers;
     /* Off unless a key calls it; `layers` is then passed over. */
     bool called_only;
+    /* Acceleration: the scale is multiplied by accel_min percent at rest, going along accel_curve
+     * to accel_max percent at accel_speed and staying there above it. The speed is in the counts
+     * this processor takes per second. Both factors at 100 turn it off. It waits while another
+     * mode, on any listener, turns movement into scrolling. */
+    int32_t accel_min;
+    int32_t accel_max;
+    int32_t accel_speed;
+    int32_t accel_curve;
 };
+
+/* Both acceleration factors at x1: the processor scales as it did without acceleration. */
+#define DAX_POINTER_ACCEL_OFF 100
+/* The range of an acceleration factor, in percent: x0.01 to x10. */
+#define DAX_POINTER_ACCEL_FACTOR_MIN 1
+#define DAX_POINTER_ACCEL_FACTOR_MAX 1000
+/* The fastest speed a curve names, in counts per second. */
+#define DAX_POINTER_ACCEL_SPEED_MAX 1000000
+/* accel_curve, in the order of the devicetree enum. */
+#define DAX_POINTER_ACCEL_CURVE_SMOOTH 0
+#define DAX_POINTER_ACCEL_CURVE_LINEAR 1
 
 /* The layer held while the device moves. Each field is one key of the owner, with one slot. */
 struct dax_mouse_layer_values {

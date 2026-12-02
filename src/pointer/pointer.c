@@ -38,6 +38,40 @@ struct pointer_config {
     struct dax_pointer_values defaults;
 };
 
+/* Longer than this between two reports is a device that stopped: the next report starts from rest.
+ * A sensor reports every few to some tens of milliseconds while it moves. */
+#define ACCEL_IDLE_US 100000
+/* The shortest time a speed is measured over. Reports that arrive in a burst, as over a BLE split
+ * link that batches them, would otherwise measure as far faster than the device moved. */
+#define ACCEL_MIN_GAP_US 4000
+/* 1 in the fixed point the curve is computed in. */
+#define ACCEL_ONE 65536
+
+/* The speed of one pair of codes (an X code and the Y code at its index), which a report moves on.
+ * A report is the events up to a sync. It is the processor's, so the listeners a processor is in
+ * share it, its remainders included. */
+struct accel_state {
+    /* When the last two reports began, the latest first, once `started`. */
+    int64_t starts_us[2];
+    bool started;
+    /* Whether a report is in progress: its first event sets the factor, and which axes it moved. */
+    bool in_report;
+    bool seen_x;
+    bool seen_y;
+    /* The factor, in percent, every event of the report in progress is scaled by. */
+    int32_t factor;
+    /* The movement of the report in progress and of the one before it, by axis. */
+    int32_t current_x;
+    int32_t current_y;
+    int32_t previous_x;
+    int32_t previous_y;
+    /* What scaling with acceleration leaves over, X then Y by the axis an event came in on, and the
+     * divisor it was left by: one left by another divisor is dropped. The input listener's 16-bit
+     * remainder cannot hold a divisor 100 times the scale divisor. */
+    int32_t remainders[2];
+    int32_t remainders_divisor;
+};
+
 struct pointer_data {
     struct k_spinlock lock;
     /* Under `lock`: written by dax_pointer_apply, read by each report. */
@@ -50,6 +84,10 @@ struct pointer_data {
     int32_t last_y;
     bool has_x;
     bool has_y;
+
+    /* The input thread's own: the speed acceleration goes by, by code pair, kept even while the
+     * mode is off so that it is current when the mode comes on. */
+    struct accel_state *accel;
 };
 
 #define POINTER_DEVICE(n) DEVICE_DT_INST_GET(n),
@@ -145,6 +183,140 @@ static void scale(struct input_event *event, int32_t mul, int32_t div,
     event->value = CLAMP(scaled, INT16_MIN, INT16_MAX);
 }
 
+static bool accel_on(const struct dax_pointer_values *values) {
+    return values->accel_min != DAX_POINTER_ACCEL_OFF || values->accel_max != DAX_POINTER_ACCEL_OFF;
+}
+
+/* The factor, in percent, at a speed in counts per second: accel_min at rest, accel_max at
+ * accel_speed and above, and between them t = speed / accel_speed itself on a linear curve, or
+ * 3t^2 - 2t^3 (smoothstep) on a smooth one, of the way. Rounded to the nearest. */
+static int32_t accel_factor(const struct dax_pointer_values *values, int64_t speed) {
+    if (speed >= values->accel_speed) {
+        return values->accel_max;
+    }
+    int64_t t = speed * ACCEL_ONE / values->accel_speed;
+    int64_t curve = values->accel_curve == DAX_POINTER_ACCEL_CURVE_LINEAR
+                        ? t
+                        : t * t * (3 * ACCEL_ONE - 2 * t) / ((int64_t)ACCEL_ONE * ACCEL_ONE);
+    int64_t rise = (int64_t)(values->accel_max - values->accel_min) * curve;
+    rise += rise < 0 ? -ACCEL_ONE / 2 : ACCEL_ONE / 2;
+    return values->accel_min + (int32_t)(rise / ACCEL_ONE);
+}
+
+/* Single precision is plenty for the movement of two reports. */
+static int64_t distance(int32_t x, int32_t y) {
+    return (int64_t)sqrtf((float)x * (float)x + (float)y * (float)y);
+}
+
+static void accel_end_report(struct accel_state *accel) {
+    accel->previous_x = accel->current_x;
+    accel->previous_y = accel->current_y;
+    accel->current_x = 0;
+    accel->current_y = 0;
+    accel->in_report = false;
+}
+
+/* Begins a report with its first event and sets the factor it is scaled by, from the speed the
+ * binding's accel-speed describes. Of this report only the event's own axis is known yet: the
+ * other axis is taken from the report before. */
+static void accel_begin_report(struct accel_state *accel, const struct dax_pointer_values *values,
+                               bool is_x, int32_t value, int64_t now_us) {
+    if (!accel->started || now_us - accel->starts_us[0] > ACCEL_IDLE_US) {
+        accel->previous_x = 0;
+        accel->previous_y = 0;
+        accel->starts_us[0] = now_us - ACCEL_IDLE_US;
+        accel->starts_us[1] = now_us - ACCEL_IDLE_US;
+        accel->started = true;
+    }
+    int32_t across = is_x ? accel->previous_y : accel->previous_x;
+    int64_t moved = distance(value, across) + distance(accel->previous_x, accel->previous_y);
+    int64_t window_us = MAX(now_us - accel->starts_us[1], ACCEL_MIN_GAP_US);
+    accel->factor = accel_factor(values, moved * 1000000 / window_us);
+
+    accel->starts_us[1] = accel->starts_us[0];
+    accel->starts_us[0] = now_us;
+    accel->in_report = true;
+    accel->seen_x = false;
+    accel->seen_y = false;
+}
+
+/* Takes one event as it came in, before any step changes it, and returns the factor its report is
+ * scaled by. Every event of a report moves by the factor its first event set, so a diagonal keeps
+ * its direction. A report ends at a sync, and also at a second event on an axis it already moved
+ * on or once the device would have stopped, for a device whose sync this processor does not see. */
+static int32_t accel_track(struct accel_state *accel, const struct dax_pointer_values *values,
+                           bool is_x, int32_t value, bool sync) {
+    int64_t now_us = k_ticks_to_us_floor64(k_uptime_ticks());
+    if (accel->in_report && ((is_x ? accel->seen_x : accel->seen_y) ||
+                             now_us - accel->starts_us[0] > ACCEL_IDLE_US)) {
+        accel_end_report(accel);
+    }
+    if (!accel->in_report) {
+        accel_begin_report(accel, values, is_x, value, now_us);
+    }
+
+    /* A report has at most one event on each axis: a second one began a new report above. */
+    if (is_x) {
+        accel->current_x = value;
+        accel->seen_x = true;
+    } else {
+        accel->current_y = value;
+        accel->seen_y = true;
+    }
+    int32_t factor = accel->factor;
+    if (sync) {
+        accel_end_report(accel);
+    }
+    return factor;
+}
+
+/* scale() by the acceleration factor, in percent, with the remainder of the code pair, which the
+ * input listener keeps none of without track-remainders. */
+static void scale_accel(struct input_event *event, int32_t mul, int32_t div, int32_t factor,
+                        struct accel_state *accel, bool is_x, bool track) {
+    int32_t divisor = div * 100;
+    if (accel->remainders_divisor != divisor) {
+        accel->remainders[0] = 0;
+        accel->remainders[1] = 0;
+        accel->remainders_divisor = divisor;
+    }
+    int32_t *remainder = &accel->remainders[is_x ? 0 : 1];
+    int64_t value = (int64_t)event->value * mul * factor + (track ? *remainder : 0);
+    int64_t scaled = value / divisor;
+    if (track) {
+        *remainder = (int32_t)(value - scaled * divisor);
+    }
+    event->value = CLAMP(scaled, INT16_MIN, INT16_MAX);
+}
+
+/* Whether the slot's processor applies now: on one of its layers, or called by a key. */
+static bool slot_on(uint16_t slot, const struct dax_pointer_values *values) {
+    bool on = values->called_only ? false : on_active_layer(values->layers);
+    return on || dax_pointer_mode_called(slot);
+}
+
+/* Whether a mode other than the slot's, on any listener, turns movement into scrolling now. A
+ * mode's acceleration waits while one does, so that a mode before the scrolling one accelerates the
+ * pointer only: the scrolling mode accelerates scrolling with its own. */
+static bool other_scrolling_on(uint16_t slot) {
+    for (uint16_t other = 0; other < DAX_POINTER_COUNT; other++) {
+        if (other == slot) {
+            continue;
+        }
+        struct pointer_data *data = pointers[other]->data;
+        struct dax_pointer_values values = {0};
+        K_SPINLOCK(&data->lock) {
+            values.xy_to_scroll = data->values.xy_to_scroll;
+            values.layers = data->values.layers;
+            values.called_only = data->values.called_only;
+        }
+        if (values.xy_to_scroll && slot_on(other, &values)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 static int pointer_handle_event(const struct device *dev, struct input_event *event,
                                 uint32_t param1, uint32_t param2,
                                 struct zmk_input_processor_state *state) {
@@ -173,12 +345,14 @@ static int pointer_handle_event(const struct device *dev, struct input_event *ev
         cos_1000 = data->cos_1000;
         sin_1000 = data->sin_1000;
     }
-    bool on = values.called_only ? false : on_active_layer(values.layers);
-    if (!on && !dax_pointer_mode_called(cfg->slot)) {
+    bool is_x = x_index >= 0;
+    struct accel_state *accel = &data->accel[is_x ? x_index : y_index];
+    int32_t factor = accel_track(accel, &values, is_x, event->value, event->sync);
+
+    if (!slot_on(cfg->slot, &values)) {
         return ZMK_INPUT_PROC_CONTINUE;
     }
 
-    bool is_x = x_index >= 0;
     if (values.xy_to_scroll) {
         event->code = is_x ? INPUT_REL_HWHEEL : INPUT_REL_WHEEL;
     } else if (values.xy_swap) {
@@ -211,7 +385,12 @@ static int pointer_handle_event(const struct device *dev, struct input_event *ev
         event->value = -event->value;
     }
 
-    scale(event, values.scale_mul, values.scale_div, state);
+    if (accel_on(&values) && (values.xy_to_scroll || !other_scrolling_on(cfg->slot))) {
+        scale_accel(event, values.scale_mul, values.scale_div, factor, accel, is_x,
+                    state && state->remainder);
+    } else {
+        scale(event, values.scale_mul, values.scale_div, state);
+    }
     return ZMK_INPUT_PROC_CONTINUE;
 }
 
@@ -269,6 +448,9 @@ static int pointer_init(const struct device *dev) {
     CHECK_RANGE(n, scale_divisor, 1, 32767);                                                       \
     CHECK_RANGE(n, rotation_degrees, -360, 360);                                                   \
     CHECK_RANGE(n, active_layers, 0, INT32_MAX);                                                   \
+    CHECK_RANGE(n, accel_min, DAX_POINTER_ACCEL_FACTOR_MIN, DAX_POINTER_ACCEL_FACTOR_MAX);         \
+    CHECK_RANGE(n, accel_max, DAX_POINTER_ACCEL_FACTOR_MIN, DAX_POINTER_ACCEL_FACTOR_MAX);         \
+    CHECK_RANGE(n, accel_speed, 0, DAX_POINTER_ACCEL_SPEED_MAX);                                   \
     static const uint16_t pointer_x_codes_##n[] = DT_INST_PROP(n, x_codes);                        \
     static const uint16_t pointer_y_codes_##n[] = DT_INST_PROP(n, y_codes);                        \
     static const struct pointer_config pointer_config_##n = {                                      \
@@ -288,9 +470,14 @@ static int pointer_init(const struct device *dev) {
                 .xy_to_scroll = DT_INST_PROP(n, xy_to_scroll),                                     \
                 .layers = DT_INST_PROP(n, active_layers),                                          \
                 .called_only = DT_INST_PROP(n, called_only),                                       \
+                .accel_min = DT_INST_PROP(n, accel_min),                                           \
+                .accel_max = DT_INST_PROP(n, accel_max),                                           \
+                .accel_speed = DT_INST_PROP(n, accel_speed),                                       \
+                .accel_curve = DT_INST_ENUM_IDX(n, accel_curve),                                   \
             },                                                                                     \
     };                                                                                             \
-    static struct pointer_data pointer_data_##n;                                                   \
+    static struct accel_state pointer_accel_##n[DT_INST_PROP_LEN(n, x_codes)];                     \
+    static struct pointer_data pointer_data_##n = {.accel = pointer_accel_##n};                    \
     DEVICE_DT_INST_DEFINE(n, pointer_init, NULL, &pointer_data_##n, &pointer_config_##n,           \
                           POST_KERNEL, CONFIG_KERNEL_INIT_PRIORITY_DEFAULT, &pointer_driver_api);
 
