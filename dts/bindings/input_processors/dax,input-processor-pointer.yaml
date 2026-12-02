@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: MIT
 
 description: |
-  Scales, rotates, swaps, inverts or turns into scrolling the relative movement of a pointing
-  device. Each processor is a pointer mode: it applies while its own condition holds (always, on
+  Rotates, swaps, inverts or turns into scrolling the relative movement of a pointing device. Each
+  processor is a pointer mode: it applies while its own condition holds (always, on
   `active-layers`, or never with `called-only`) and while a key calls it through
   dax,behavior-pointer-mode. Every value below is a default: a settings app changes it at runtime
   through the `dax_pointer` dax settings, one slot per processor in devicetree instance order
@@ -12,7 +12,10 @@ description: |
   until then. The mouse layer, held while the device moves, is a setting of the whole owner.
 
   A report goes through these steps: the axis it moves on picks the output code (scrolling wins
-  over the swap), then rotation, then inversion by the axis the report came in on, then scaling.
+  over the swap), then rotation, then inversion by the axis the report came in on. How fast it
+  goes is set after every mode, by dax,input-processor-speed: a mode may give it a pointer curve
+  and a scroll curve of its own, the `pointer_curve` and `scroll_curve` settings, which start
+  unchanged.
 
       pointer: pointer {
           compatible = "dax,input-processor-pointer";
@@ -22,7 +25,6 @@ description: |
           y-codes = <INPUT_REL_Y>;
           xy-swap;
           x-invert;
-          track-remainders;
       };
 
 compatible: "dax,input-processor-pointer"
@@ -45,22 +47,6 @@ properties:
     type: array
     required: true
     description: The relative input codes this processor takes as its Y axis, as many as x-codes.
-
-  track-remainders:
-    type: boolean
-    description: |
-      Carry what scaling leaves over to the next report. The input listener keeps the remainder
-      only for a processor that has this.
-
-  scale-multiplier:
-    type: int
-    default: 1
-    description: 1 to 65535.
-
-  scale-divisor:
-    type: int
-    default: 1
-    description: 1 to 32767, which the listener's 16-bit remainder can hold.
 
   rotation-degrees:
     type: int

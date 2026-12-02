@@ -1,0 +1,81 @@
+#include "../common.dtsi"
+
+// The base pointer curve is flat at 304 CPI, below the 608 the sensor takes at least: the sensor
+// is at 608 and every count is half a count out. What that leaves is carried, in either direction:
+// right 1, 1, 1, -3, -3, -1 at 1000 ms go out as 0, 1, 0, -1, -1, -1. The base scroll curve is
+// flat at 0.5 steps an inch, a 1216th of a count: 608 and 608 at 1500 ms scroll 0 and 1. 32767 at
+// 2000 ms goes out as 16383.
+/ {
+    keymap {
+        compatible = "zmk,keymap";
+        default_layer {
+            bindings = <&none &none &none &none>;
+        };
+    };
+
+    scroll: scroll {
+        compatible = "dax,input-processor-pointer";
+        #input-processor-cells = <0>;
+        display-name = "Scroll";
+        x-codes = <INPUT_REL_X>;
+        y-codes = <INPUT_REL_Y>;
+        xy-to-scroll;
+    };
+
+    speed: speed {
+        compatible = "dax,input-processor-speed";
+        #input-processor-cells = <0>;
+        pointer-curve = <0 304>;
+        scroll-curve = <0 5>;
+    };
+
+    mock_pointer: mock_pointer {
+        compatible = "zmk,input-mock";
+        event-startup-delay = <1000>;
+        event-period = <20>;
+        events
+            = <INPUT_EV_REL INPUT_REL_X 1 1>
+            , <INPUT_EV_REL INPUT_REL_X 1 1>
+            , <INPUT_EV_REL INPUT_REL_X 1 1>
+            , <INPUT_EV_REL INPUT_REL_X (-3) 1>
+            , <INPUT_EV_REL INPUT_REL_X (-3) 1>
+            , <INPUT_EV_REL INPUT_REL_X (-1) 1>
+            ;
+    };
+
+    mock_scroll: mock_scroll {
+        compatible = "zmk,input-mock";
+        event-startup-delay = <1500>;
+        event-period = <20>;
+        events = <INPUT_EV_REL INPUT_REL_X 608 1>, <INPUT_EV_REL INPUT_REL_X 608 1>;
+    };
+
+    mock_largest: mock_largest {
+        compatible = "zmk,input-mock";
+        event-startup-delay = <2000>;
+        event-period = <20>;
+        events = <INPUT_EV_REL INPUT_REL_X 32767 1>;
+    };
+
+    pointer_listener {
+        compatible = "zmk,input-listener";
+        device = <&mock_pointer>;
+        input-processors = <&speed>;
+    };
+
+    scroll_listener {
+        compatible = "zmk,input-listener";
+        device = <&mock_scroll>;
+        input-processors = <&scroll>, <&speed>;
+    };
+
+    largest_listener {
+        compatible = "zmk,input-listener";
+        device = <&mock_largest>;
+        input-processors = <&speed>;
+    };
+};
+
+&kscan {
+    events = <ZMK_MOCK_PRESS(0,0,2500) ZMK_MOCK_RELEASE(0,0,10)>;
+};

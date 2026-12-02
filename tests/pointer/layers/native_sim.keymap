@@ -1,7 +1,7 @@
 #include "../common.dtsi"
 
 // Active only on the layer with id 1: right 5 at 1000 ms passes unchanged, and right 5 at
-// 2000 ms, while &mo 1 is held (1500 to 3000 ms), is doubled.
+// 2000 ms, while &mo 1 is held (1500 to 3000 ms), is reversed.
 / {
     keymap {
         compatible = "zmk,keymap";
@@ -13,13 +13,13 @@
         };
     };
 
-    doubled: doubled {
+    reversed: reversed {
         compatible = "dax,input-processor-pointer";
         #input-processor-cells = <0>;
-        display-name = "Doubled";
+        display-name = "Reversed";
         x-codes = <INPUT_REL_X>;
         y-codes = <INPUT_REL_Y>;
-        scale-multiplier = <2>;
+        x-invert;
         active-layers = <0x2>;
     };
 
@@ -33,7 +33,7 @@
     trackball_listener {
         compatible = "zmk,input-listener";
         device = <&mock_trackball>;
-        input-processors = <&doubled>;
+        input-processors = <&reversed>;
     };
 };
 

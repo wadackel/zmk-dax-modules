@@ -28,12 +28,21 @@ properties:
   stroke-size:
     type: int
     default: 300
-    description: Movement, |x| + |y|, that makes one stroke.
+    description: Movement, |x| + |y|, that makes one stroke, in counts at `stroke-cpi`.
 
   movement-threshold:
     type: int
     default: 0
-    description: Single reports smaller than this are ignored.
+    description: Single reports smaller than this are ignored, in counts at `stroke-cpi`.
+
+  stroke-cpi:
+    type: int
+    default: 0
+    description: |
+      The sensor resolution, in CPI, that `stroke-size` and `movement-threshold` count at. With it,
+      and a dax,input-processor-speed that picks the sensor's resolution, both are converted to
+      the resolution the sensor is at, so a gesture keeps its size on the ball whatever the speed
+      curves. 0 counts them as the reports come.
 
   eager:
     type: boolean

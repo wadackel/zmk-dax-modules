@@ -1,3 +1,13 @@
+pointer test: write pointer_curve of 7 points: -22
+pointer test: write pointer_curve at 99 CPI: -22
+pointer test: write scroll_curve at 0.4 steps: -22
+pointer test: write pointer_curve of 2 bytes: -22
+pointer test: write Scroll's scroll_curve 121.6: 0
+pointer test: write Precision's pointer_curve 608: 0
+pointer test: write Precision's scroll_curve 60.8: 0
+pointer test: write the free slot's pointer_curve 304: 0
+PASS: dax_pointer_test_setup
+pointer test: sensor at 1824 CPI
 movement_set: Mouse movement set to 30/0
 scroll_set: Mouse scroll set to 0/0
 movement_set: Mouse movement set to 0/0
@@ -13,13 +23,13 @@ movement_set: Mouse movement set to 0/0
 movement_set: Mouse movement set to 30/0
 scroll_set: Mouse scroll set to 0/0
 movement_set: Mouse movement set to 0/0
-movement_set: Mouse movement set to 1/0
+movement_set: Mouse movement set to 5/0
 scroll_set: Mouse scroll set to 0/0
 movement_set: Mouse movement set to 0/0
-movement_set: Mouse movement set to 30/0
+movement_set: Mouse movement set to 10/0
 scroll_set: Mouse scroll set to 0/0
 movement_set: Mouse movement set to 0/0
-scroll_set: Mouse scroll set to 10/0
+scroll_set: Mouse scroll set to 1/0
 scroll_set: Mouse scroll set to 0/0
 movement_set: Mouse movement set to 0/0
 movement_set: Mouse movement set to 30/0

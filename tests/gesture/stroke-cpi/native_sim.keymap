@@ -1,0 +1,85 @@
+#include "../common.dtsi"
+#include <behaviors/pointer_mode.dtsi>
+
+/* A stroke is 300 counts at 1824 CPI. CONFIG_ZMK_DAX_POINTER_TEST_RAISE (src/test/pointer_test.c)
+ * raises the base pointer curve to 3610 CPI, so the sensor goes to 3610 and the same stroke on the
+ * ball is 594 counts, and gives Precision a curve of 608 CPI. Right 450 at 1000 ms, while the
+ * gesture layer is held (600 to 1200 ms), is too short for a stroke, though more than 300; right
+ * 620 at 2000 ms, while Precision (1700 to 2300 ms) and the gesture layer (1800 to 2200 ms) are
+ * held, is one, and taps A when the layer is let go. */
+/ {
+    gestures: gestures {
+        compatible = "dax,input-processor-gesture";
+        #input-processor-cells = <0>;
+        stroke-size = <300>;
+        stroke-cpi = <1824>;
+        idle-timeout-ms = <0>;
+        partial-gesture-timeout-ms = <0>;
+        gesture-cooldown-ms = <0>;
+
+        held {
+            layers = <1>;
+            suppress-movement;
+            right { pattern = <DAX_GESTURE_RIGHT>; bindings = <&kp A>; };
+        };
+    };
+
+    keymap {
+        compatible = "zmk,keymap";
+        default_layer { bindings = <&mo 1 &dax_mode_hold 0 &none &none>; };
+        gesture_layer { bindings = <&trans &trans &none &none>; };
+    };
+
+    precision: precision {
+        compatible = "dax,input-processor-pointer";
+        #input-processor-cells = <0>;
+        display-name = "Precision";
+        x-codes = <INPUT_REL_X>;
+        y-codes = <INPUT_REL_Y>;
+        called-only;
+    };
+
+    speed: speed {
+        compatible = "dax,input-processor-speed";
+        #input-processor-cells = <0>;
+        pointer-curve = <0 1824>;
+        scroll-curve = <0 285>;
+    };
+
+    mock_short: mock_short {
+        compatible = "zmk,input-mock";
+        event-startup-delay = <1000>;
+        event-period = <50>;
+        events = <INPUT_EV_REL INPUT_REL_X 450 1>;
+    };
+
+    mock_long: mock_long {
+        compatible = "zmk,input-mock";
+        event-startup-delay = <2000>;
+        event-period = <50>;
+        events = <INPUT_EV_REL INPUT_REL_X 620 1>;
+    };
+
+    short_listener {
+        compatible = "zmk,input-listener";
+        device = <&mock_short>;
+        input-processors = <&precision>, <&gestures>, <&speed>;
+    };
+
+    long_listener {
+        compatible = "zmk,input-listener";
+        device = <&mock_long>;
+        input-processors = <&precision>, <&gestures>, <&speed>;
+    };
+};
+
+&kscan {
+    events = <
+        ZMK_MOCK_PRESS(0,0,600)
+        ZMK_MOCK_RELEASE(0,0,500)
+        ZMK_MOCK_PRESS(0,1,100)
+        ZMK_MOCK_PRESS(0,0,400)
+        ZMK_MOCK_RELEASE(0,0,100)
+        ZMK_MOCK_RELEASE(0,1,10)
+    >;
+};

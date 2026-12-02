@@ -2,16 +2,20 @@
 #include <behaviors/pointer_mode.dtsi>
 
 // Four modes, in slot order: Pointer (always), Scroll (on layer 1, turns movement into scrolling),
-// Precision (called only, a third) and a free slot without a name (called only, a tenth). Right
-// 30 every 200 ms from 1500 ms goes out as:
-//   1500  30     nothing called
+// Precision (called only) and a free slot without a name (called only). The base curves are flat
+// at 1824 CPI, the sensor's own, and 182.4 steps an inch. CONFIG_ZMK_DAX_POINTER_TEST_CURVES
+// (src/test/pointer_test.c) gives Precision 608 CPI and 60.8 steps, the free slot 304 CPI and
+// Scroll 121.6 steps. Right 30 every 200 ms from 1500 ms goes out as:
+//   1500  30     nothing called: the base curve
 //   1700  10     Precision held (1600 to 1800 ms)
 //   1900  30
 //   2100  10     Precision toggled on (2000 ms)
 //   2300  30     and off again (2200 ms)
-//   2500  1      Precision and the free slot held: their speeds multiply
-//   2700  30
-//   2900  10     scrolling, with Scroll's layer and Precision held: Precision slows scrolling too
+//   2500  5      Precision held (2400 ms), then the free slot (2450 ms): the last one called wins
+//   2700  10     the free slot let go (2600 ms), Precision still held (to 2750 ms)
+//   2900  1      scrolling: Precision held (2800 ms), then Scroll's layer (2850 ms). Called wins
+//                over on by a layer, so it is Precision's scroll curve, not Scroll's (2) nor the
+//                base one (3)
 //   3100  30
 / {
     keymap {
@@ -48,9 +52,7 @@
         display-name = "Precision";
         x-codes = <INPUT_REL_X INPUT_REL_HWHEEL>;
         y-codes = <INPUT_REL_Y INPUT_REL_WHEEL>;
-        scale-divisor = <3>;
         called-only;
-        track-remainders;
     };
 
     free_slot: free_slot {
@@ -58,9 +60,14 @@
         #input-processor-cells = <0>;
         x-codes = <INPUT_REL_X INPUT_REL_HWHEEL>;
         y-codes = <INPUT_REL_Y INPUT_REL_WHEEL>;
-        scale-divisor = <10>;
         called-only;
-        track-remainders;
+    };
+
+    speed: speed {
+        compatible = "dax,input-processor-speed";
+        #input-processor-cells = <0>;
+        pointer-curve = <0 1824>;
+        scroll-curve = <0 1824>;
     };
 
     mock_trackball: mock_trackball {
@@ -79,7 +86,7 @@
     trackball_listener {
         compatible = "zmk,input-listener";
         device = <&mock_trackball>;
-        input-processors = <&pointer>, <&scroll>, <&precision>, <&free_slot>;
+        input-processors = <&pointer>, <&scroll>, <&precision>, <&free_slot>, <&speed>;
     };
 };
 
@@ -97,12 +104,12 @@
         ZMK_MOCK_RELEASE(0,1,150)
         ZMK_MOCK_PRESS(0,0,50)
         ZMK_MOCK_PRESS(1,1,150)
-        ZMK_MOCK_RELEASE(1,1,50)
-        ZMK_MOCK_RELEASE(0,0,150)
-        ZMK_MOCK_PRESS(1,0,50)
-        ZMK_MOCK_PRESS(0,0,150)
+        ZMK_MOCK_RELEASE(1,1,150)
         ZMK_MOCK_RELEASE(0,0,50)
-        ZMK_MOCK_RELEASE(1,0,500)
+        ZMK_MOCK_PRESS(0,0,50)
+        ZMK_MOCK_PRESS(1,0,150)
+        ZMK_MOCK_RELEASE(1,0,50)
+        ZMK_MOCK_RELEASE(0,0,500)
         ZMK_MOCK_PRESS(1,1,10)
         ZMK_MOCK_RELEASE(1,1,10)
     >;

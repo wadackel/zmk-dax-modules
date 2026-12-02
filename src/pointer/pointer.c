@@ -5,7 +5,7 @@
  * The dax pointer processor. The order of the steps and the rotation are adapted from cormoran's
  * zmk-module-runtime-input-processor (MIT), without its inertia, axis snap and temporary-config
  * behaviors. Each processor is a pointer mode: it applies while its condition holds or a key
- * calls it.
+ * calls it. It changes a report's direction only; the speed step (speed.c) sets how fast it goes.
  */
 
 #define DT_DRV_COMPAT dax_input_processor_pointer
@@ -22,6 +22,8 @@
 #include <zephyr/sys/util.h>
 
 #include <dax/pointer.h>
+#include <zmk/event_manager.h>
+#include <zmk/events/layer_state_changed.h>
 #include <zmk/keymap.h>
 
 #include "pointer_internal.h"
@@ -100,6 +102,51 @@ bool dax_pointer_mode_called(uint16_t slot) {
     return atomic_test_bit(&toggled, slot) || atomic_get(&holds[slot]) > 0;
 }
 
+/*
+ * When each mode came on, by a call and by its own condition: a count that grows with every mode
+ * that comes on, 0 while it is off. Kept as things happen rather than worked out on each report,
+ * since two modes that come on between two reports must still keep their order.
+ */
+static struct k_spinlock rank_lock;
+static uint32_t on_count;
+static uint32_t called_since[DAX_POINTER_COUNT];
+static uint32_t condition_since[DAX_POINTER_COUNT];
+
+static void note_on(uint32_t *since, bool on) {
+    if (!on) {
+        *since = 0;
+    } else if (*since == 0) {
+        *since = ++on_count;
+    }
+}
+
+static void update_called(uint16_t slot) {
+    bool called = dax_pointer_mode_called(slot);
+    K_SPINLOCK(&rank_lock) { note_on(&called_since[slot], called); }
+}
+
+/* In slot order, so modes that are on from the start rank by their place in the list. */
+static void update_conditions(void) {
+    for (uint16_t slot = 0; slot < DAX_POINTER_COUNT; slot++) {
+        struct pointer_data *data = pointers[slot]->data;
+        struct dax_pointer_values values;
+        K_SPINLOCK(&data->lock) { values = data->values; }
+        bool on = !values.called_only && on_active_layer(values.layers);
+        K_SPINLOCK(&rank_lock) { note_on(&condition_since[slot], on); }
+    }
+}
+
+uint32_t dax_pointer_mode_rank(uint16_t slot) {
+    uint32_t rank = 0;
+    if (slot >= DAX_POINTER_COUNT) {
+        return 0;
+    }
+    K_SPINLOCK(&rank_lock) {
+        rank = called_since[slot] != 0 ? BIT(31) | called_since[slot] : condition_since[slot];
+    }
+    return rank;
+}
+
 bool dax_pointer_any_mode_called(void) {
     for (uint16_t slot = 0; slot < DAX_POINTER_COUNT; slot++) {
         if (dax_pointer_mode_called(slot)) {
@@ -119,6 +166,7 @@ void dax_pointer_mode_hold(uint16_t slot, bool pressed) {
         /* A release without its press must not leave the count below zero. */
         atomic_set(&holds[slot], 0);
     }
+    update_called(slot);
     dax_mouse_layer_calls_changed();
 }
 
@@ -127,22 +175,8 @@ void dax_pointer_mode_toggle(uint16_t slot) {
         return;
     }
     atomic_xor(&toggled, BIT(slot));
+    update_called(slot);
     dax_mouse_layer_calls_changed();
-}
-
-/* In 32 bits a remainder up to the divisor and a value that an earlier processor took past
- * 16 bits would overflow; the result is saturated instead. */
-static void scale(struct input_event *event, int32_t mul, int32_t div,
-                  struct zmk_input_processor_state *state) {
-    int64_t value = (int64_t)event->value * mul;
-    if (state && state->remainder) {
-        value += *state->remainder;
-    }
-    int64_t scaled = value / div;
-    if (state && state->remainder) {
-        *state->remainder = (int16_t)(value - scaled * div);
-    }
-    event->value = CLAMP(scaled, INT16_MIN, INT16_MAX);
 }
 
 static int pointer_handle_event(const struct device *dev, struct input_event *event,
@@ -150,6 +184,7 @@ static int pointer_handle_event(const struct device *dev, struct input_event *ev
                                 struct zmk_input_processor_state *state) {
     ARG_UNUSED(param1);
     ARG_UNUSED(param2);
+    ARG_UNUSED(state);
     const struct pointer_config *cfg = dev->config;
     struct pointer_data *data = dev->data;
 
@@ -210,8 +245,6 @@ static int pointer_handle_event(const struct device *dev, struct input_event *ev
     if (is_x ? values.x_invert : values.y_invert) {
         event->value = -event->value;
     }
-
-    scale(event, values.scale_mul, values.scale_div, state);
     return ZMK_INPUT_PROC_CONTINUE;
 }
 
@@ -240,6 +273,7 @@ void dax_pointer_apply(uint16_t slot, const struct dax_pointer_values *values) {
         data->cos_1000 = cos_1000;
         data->sin_1000 = sin_1000;
     }
+    update_conditions();
 }
 
 static int pointer_init(const struct device *dev) {
@@ -265,8 +299,6 @@ static int pointer_init(const struct device *dev) {
                  "x-codes and y-codes need the same length");                                      \
     BUILD_ASSERT(sizeof(DT_INST_PROP_OR(n, display_name, "")) - 1 <= DAX_POINTER_NAME_SIZE,        \
                  "display-name must fit DAX_POINTER_NAME_SIZE");                                   \
-    CHECK_RANGE(n, scale_multiplier, 1, 65535);                                                    \
-    CHECK_RANGE(n, scale_divisor, 1, 32767);                                                       \
     CHECK_RANGE(n, rotation_degrees, -360, 360);                                                   \
     CHECK_RANGE(n, active_layers, 0, INT32_MAX);                                                   \
     static const uint16_t pointer_x_codes_##n[] = DT_INST_PROP(n, x_codes);                        \
@@ -279,8 +311,6 @@ static int pointer_init(const struct device *dev) {
         .codes_len = DT_INST_PROP_LEN(n, x_codes),                                                 \
         .defaults =                                                                                \
             {                                                                                      \
-                .scale_mul = DT_INST_PROP(n, scale_multiplier),                                    \
-                .scale_div = DT_INST_PROP(n, scale_divisor),                                       \
                 .rotation = DT_INST_PROP(n, rotation_degrees),                                     \
                 .xy_swap = DT_INST_PROP(n, xy_swap),                                               \
                 .x_invert = DT_INST_PROP(n, x_invert),                                             \
@@ -295,3 +325,12 @@ static int pointer_init(const struct device *dev) {
                           POST_KERNEL, CONFIG_KERNEL_INIT_PRIORITY_DEFAULT, &pointer_driver_api);
 
 DT_INST_FOREACH_STATUS_OKAY(POINTER_INST)
+
+static int pointer_layer_listener(const zmk_event_t *eh) {
+    ARG_UNUSED(eh);
+    update_conditions();
+    return ZMK_EV_EVENT_BUBBLE;
+}
+
+ZMK_LISTENER(dax_pointer_layers, pointer_layer_listener);
+ZMK_SUBSCRIPTION(dax_pointer_layers, zmk_layer_state_changed);
