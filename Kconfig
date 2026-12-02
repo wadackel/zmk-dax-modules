@@ -39,12 +39,6 @@ config ZMK_DAX_SYSTEM_RPC
       The dax_system subsystem. Anyone the Studio RPC answers can then reboot the
       keyboard into its UF2 bootloader, so it is off unless a keyboard asks for it.
 
-config ZMK_TRACKBALL_SETTINGS
-    bool "Runtime trackball sensor settings (CPI) in the dax settings layer"
-    default n
-    depends on PAW3222
-    select ZMK_DAX_SETTINGS
-
 config ZMK_DAX_HOLD_MACRO
     bool "Behavior that plays one dax macro on press and another on release"
     default y
@@ -94,9 +88,20 @@ config ZMK_DAX_POINTER
     depends on ZMK_POINTING
     select ZMK_DAX_SETTINGS
     help
-      dax,input-processor-pointer: pointer modes that scale, rotate, swap, invert or turn into
+      dax,input-processor-pointer: pointer modes that rotate, swap, invert or turn into
       scrolling, and a layer held while the device moves, each a dax setting of the dax_pointer
       owner.
+
+config ZMK_DAX_POINTER_SPEED
+    bool "Pointer and scroll speed from curves"
+    default y
+    depends on ZMK_DAX_POINTER
+    depends on DT_HAS_DAX_INPUT_PROCESSOR_SPEED_ENABLED
+    select ZMK_LOW_PRIORITY_WORK_QUEUE
+    help
+      dax,input-processor-speed: sets the speed from the ball's speed through the base curves
+      or a mode's own, each a dax setting of the dax_pointer owner, and picks the sensor's
+      resolution.
 
 config ZMK_DAX_POINTER_MODE
     bool "Keys that call a pointer mode"
@@ -131,6 +136,22 @@ config ZMK_DAX_POINTER_TEST_NAMES
 
 config ZMK_DAX_POINTER_TEST_MOUSE_LAYER_CALLS
     bool "Turns the mouse layer on, at layer 1"
+
+config ZMK_DAX_POINTER_TEST_CURVES
+    bool "Gives modes curves of their own, and logs the sensor's resolution"
+    depends on ZMK_DAX_POINTER_SPEED
+
+config ZMK_DAX_POINTER_TEST_RAISE
+    bool "Raises the base pointer curve, and logs the sensor's resolution"
+    depends on ZMK_DAX_POINTER_SPEED
+
+config ZMK_DAX_POINTER_TEST_REPORTS
+    bool "Turns speed reports on, and logs each"
+    depends on ZMK_DAX_POINTER_SPEED
+
+config ZMK_DAX_POINTER_TEST_STORAGE
+    bool "Saves a curve of six points to every slot, and logs the flash it took"
+    depends on ZMK_DAX_POINTER_SPEED && SETTINGS_NVS
 
 endchoice
 

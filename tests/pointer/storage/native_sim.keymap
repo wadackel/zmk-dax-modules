@@ -1,0 +1,42 @@
+#include "../common.dtsi"
+
+// Eight modes, as dax6 and daxs have (Pointer, Scroll and six free slots).
+// CONFIG_ZMK_DAX_POINTER_TEST_STORAGE (src/test/pointer_test.c) saves a pointer curve and a scroll
+// curve of six points to each, and both base curves, and logs the flash that took.
+#define MODE(name)                                                                                 \
+    name: name {                                                                                   \
+        compatible = "dax,input-processor-pointer";                                                \
+        #input-processor-cells = <0>;                                                              \
+        x-codes = <INPUT_REL_X>;                                                                   \
+        y-codes = <INPUT_REL_Y>;                                                                   \
+        called-only;                                                                               \
+    };
+
+/ {
+    keymap {
+        compatible = "zmk,keymap";
+        default_layer {
+            bindings = <&none &none &none &none>;
+        };
+    };
+
+    MODE(mode_0)
+    MODE(mode_1)
+    MODE(mode_2)
+    MODE(mode_3)
+    MODE(mode_4)
+    MODE(mode_5)
+    MODE(mode_6)
+    MODE(mode_7)
+
+    speed: speed {
+        compatible = "dax,input-processor-speed";
+        #input-processor-cells = <0>;
+        pointer-curve = <0 1824>;
+        scroll-curve = <0 285>;
+    };
+};
+
+&kscan {
+    events = <ZMK_MOCK_PRESS(0,0,750) ZMK_MOCK_RELEASE(0,0,10)>;
+};

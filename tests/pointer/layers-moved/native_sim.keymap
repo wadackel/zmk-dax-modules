@@ -2,7 +2,7 @@
 
 // Active only on the layer with id 1, which a key moves to the end at 100 ms, so position 1 is the
 // layer with id 2. Right 5 at 1000 ms passes unchanged, and right 5 at 2000 ms, while &mo 1 is
-// held (1500 to 3000 ms), is doubled: the mask follows the layer, not its position.
+// held (1500 to 3000 ms), is reversed: the mask follows the layer, not its position.
 / {
     behaviors {
         move_layer: move_layer {
@@ -24,13 +24,13 @@
         };
     };
 
-    doubled: doubled {
+    reversed: reversed {
         compatible = "dax,input-processor-pointer";
         #input-processor-cells = <0>;
-        display-name = "Doubled";
+        display-name = "Reversed";
         x-codes = <INPUT_REL_X>;
         y-codes = <INPUT_REL_Y>;
-        scale-multiplier = <2>;
+        x-invert;
         active-layers = <0x2>;
     };
 
@@ -44,7 +44,7 @@
     trackball_listener {
         compatible = "zmk,input-listener";
         device = <&mock_trackball>;
-        input-processors = <&doubled>;
+        input-processors = <&reversed>;
     };
 };
 

@@ -1,7 +1,6 @@
 # Compiled into ZMK's `app` target rather than a standalone zephyr_library so that
 # ZMK's own headers (zmk/ble.h, zmk/keymap.h, ...) are on the include path.
 target_sources_ifdef(CONFIG_ZMK_OS_LAYER app PRIVATE src/os_layer.c)
-target_sources_ifdef(CONFIG_ZMK_TRACKBALL_SETTINGS app PRIVATE src/trackball_settings.c)
 target_sources_ifdef(CONFIG_ZMK_DAX_HOLD_MACRO app PRIVATE src/behaviors/behavior_hold_macro.c)
 target_sources_ifdef(CONFIG_ZMK_DAX_SPLIT_IDLE_CONN app PRIVATE src/split/idle_conn.c)
 target_sources_ifdef(CONFIG_ZMK_DAX_SPLIT_PERIPHERAL_SLEEP app PRIVATE src/split/peripheral_sleep.c)
@@ -43,6 +42,11 @@ if(CONFIG_ZMK_DAX_POINTER)
     src/pointer/pointer_settings.c
     src/pointer/mouse_layer.c
   )
+  target_sources_ifdef(CONFIG_ZMK_DAX_POINTER_SPEED app PRIVATE
+    src/pointer/curve.c
+    src/pointer/speed.c
+  )
+  target_sources_ifdef(CONFIG_ZMK_STUDIO_RPC app PRIVATE src/pointer/pointer_rpc.c)
   target_sources_ifdef(CONFIG_ZMK_DAX_POINTER_MODE app PRIVATE
     src/behaviors/behavior_dax_pointer_mode.c)
   target_sources_ifdef(CONFIG_ZMK_DAX_POINTER_TEST app PRIVATE src/test/pointer_test.c)

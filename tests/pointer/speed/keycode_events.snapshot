@@ -1,0 +1,68 @@
+PASS: dax_pointer_test_setup
+pointer test: sensor at 1824 CPI
+movement_set: Mouse movement set to 2/0
+scroll_set: Mouse scroll set to 0/0
+movement_set: Mouse movement set to 0/0
+pointer test: at 1001 ms, pointer curve of slot 255: 0.0 cm/s gives 912
+movement_set: Mouse movement set to 2/0
+scroll_set: Mouse scroll set to 0/0
+movement_set: Mouse movement set to 0/0
+movement_set: Mouse movement set to 2/0
+scroll_set: Mouse scroll set to 0/0
+movement_set: Mouse movement set to 0/0
+movement_set: Mouse movement set to 2/0
+scroll_set: Mouse scroll set to 0/0
+movement_set: Mouse movement set to 0/0
+movement_set: Mouse movement set to 2/0
+scroll_set: Mouse scroll set to 0/0
+movement_set: Mouse movement set to 0/0
+movement_set: Mouse movement set to 2/0
+scroll_set: Mouse scroll set to 0/0
+movement_set: Mouse movement set to 0/0
+pointer test: at 1056 ms, pointer curve of slot 255: 0.5 cm/s gives 912
+movement_set: Mouse movement set to 2/0
+scroll_set: Mouse scroll set to 0/0
+movement_set: Mouse movement set to 0/0
+movement_set: Mouse movement set to 2/0
+scroll_set: Mouse scroll set to 0/0
+movement_set: Mouse movement set to 0/0
+movement_set: Mouse movement set to 2/0
+scroll_set: Mouse scroll set to 0/0
+movement_set: Mouse movement set to 0/0
+movement_set: Mouse movement set to 2/0
+scroll_set: Mouse scroll set to 0/0
+movement_set: Mouse movement set to 0/0
+pointer test: at 1161 ms, pointer curve of slot 255: 0.0 cm/s gives 912
+movement_set: Mouse movement set to 30/0
+scroll_set: Mouse scroll set to 0/0
+movement_set: Mouse movement set to 0/0
+pointer test: at 1501 ms, pointer curve of slot 255: 0.0 cm/s gives 912
+movement_set: Mouse movement set to 30/0
+scroll_set: Mouse scroll set to 0/0
+movement_set: Mouse movement set to 0/0
+movement_set: Mouse movement set to 31/0
+scroll_set: Mouse scroll set to 0/0
+movement_set: Mouse movement set to 0/0
+movement_set: Mouse movement set to 39/0
+scroll_set: Mouse scroll set to 0/0
+movement_set: Mouse movement set to 0/0
+movement_set: Mouse movement set to 49/0
+scroll_set: Mouse scroll set to 0/0
+movement_set: Mouse movement set to 0/0
+movement_set: Mouse movement set to 58/0
+scroll_set: Mouse scroll set to 0/0
+movement_set: Mouse movement set to 0/0
+pointer test: at 1556 ms, pointer curve of slot 255: 7.0 cm/s gives 1752
+movement_set: Mouse movement set to 59/0
+scroll_set: Mouse scroll set to 0/0
+movement_set: Mouse movement set to 0/0
+movement_set: Mouse movement set to 60/0
+scroll_set: Mouse scroll set to 0/0
+movement_set: Mouse movement set to 0/0
+movement_set: Mouse movement set to 60/0
+scroll_set: Mouse scroll set to 0/0
+movement_set: Mouse movement set to 0/0
+movement_set: Mouse movement set to 59/0
+scroll_set: Mouse scroll set to 0/0
+movement_set: Mouse movement set to 0/0
+pointer test: at 1661 ms, pointer curve of slot 255: 0.0 cm/s gives 912
