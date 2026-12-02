@@ -1,0 +1,64 @@
+#include "../common.dtsi"
+
+/* Two profiles on two layers, both held. The one on the layer higher in keymap order applies, not
+ * the one with the higher id: a key moves the layer with id 2 under the layer with id 1 at 100 ms,
+ * so the stroke at 1000 ms draws A (id 1, now the highest), where the order of ids would give B. */
+/ {
+    behaviors {
+        move_layer: move_layer {
+            compatible = "zmk,behavior-move-layer";
+            #binding-cells = <2>;
+        };
+    };
+    gestures: gestures {
+        compatible = "dax,input-processor-gesture";
+        #input-processor-cells = <0>;
+        stroke-size = <100>;
+        gesture-cooldown-ms = <0>;
+        eager;
+
+        one {
+            layers = <1>;
+            suppress-movement;
+            left { pattern = <DAX_GESTURE_LEFT>; bindings = <&kp A>; };
+        };
+
+        two {
+            layers = <2>;
+            suppress-movement;
+            left { pattern = <DAX_GESTURE_LEFT>; bindings = <&kp B>; };
+        };
+    };
+
+    keymap {
+        compatible = "zmk,keymap";
+        default_layer { bindings = <&mo 1 &mo 2 &move_layer 2 1 &none>; };
+        one_layer { bindings = <&trans &trans &trans &none>; };
+        two_layer { bindings = <&trans &trans &trans &none>; };
+    };
+
+    mock_pointer: mock_pointer {
+        compatible = "zmk,input-mock";
+        event-startup-delay = <1000>;
+        event-period = <800>;
+        events = <INPUT_EV_REL INPUT_REL_X (-100) 1>;
+    };
+
+    pointer_listener {
+        compatible = "zmk,input-listener";
+        device = <&mock_pointer>;
+        input-processors = <&gestures>;
+    };
+};
+
+/* Layer moved at 100 ms, both layers held from 600 and 700 ms until 1600 ms. */
+&kscan {
+    events = <
+        ZMK_MOCK_PRESS(1,0,100)
+        ZMK_MOCK_RELEASE(1,0,400)
+        ZMK_MOCK_PRESS(0,0,100)
+        ZMK_MOCK_PRESS(0,1,900)
+        ZMK_MOCK_RELEASE(0,1,10)
+        ZMK_MOCK_RELEASE(0,0,10)
+    >;
+};

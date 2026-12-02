@@ -1,0 +1,55 @@
+#include <dt-bindings/zmk/keys.h>
+#include <behaviors.dtsi>
+#include <dt-bindings/zmk/kscan_mock.h>
+
+/*
+ * A combo limited to the layer with id 1 still fires there after that layer is moved: the key at
+ * position 1 moves it to the end, so position 1 is the layer with id 2. &mo 1 is then held and
+ * positions 2 and 3 pressed together: Z, where a mask read by position would let X and Y through.
+ */
+/ {
+    behaviors {
+        move_layer: move_layer {
+            compatible = "zmk,behavior-move-layer";
+            #binding-cells = <2>;
+        };
+    };
+
+    runtime_combo_defaults {
+        compatible = "dax,runtime-combo-defaults";
+
+        combo_z {
+            slot = <0>;
+            key-positions = <2 3>;
+            bindings = <&kp Z>;
+            layers = <1>;
+        };
+    };
+
+    keymap {
+        compatible = "zmk,keymap";
+
+        default_layer {
+            bindings = <&mo 1 &move_layer 1 2 &kp X &kp Y>;
+        };
+        combo_layer {
+            bindings = <&trans &trans &trans &trans>;
+        };
+        other_layer {
+            bindings = <&trans &trans &trans &trans>;
+        };
+    };
+};
+
+&kscan {
+    events = <
+    ZMK_MOCK_PRESS(0,1,10)
+    ZMK_MOCK_RELEASE(0,1,10)
+    ZMK_MOCK_PRESS(0,0,10)
+    ZMK_MOCK_PRESS(1,0,10)
+    ZMK_MOCK_PRESS(1,1,10)
+    ZMK_MOCK_RELEASE(1,0,10)
+    ZMK_MOCK_RELEASE(1,1,10)
+    ZMK_MOCK_RELEASE(0,0,10)
+    >;
+};

@@ -1,0 +1,69 @@
+#include "../common.dtsi"
+
+/* tests/gesture/require-layers after a key moves the layer with id 1 to the end at 100 ms, so
+ * position 1 is the gesture layer (id 2) and position 2 the overlay (id 1). Profiles name layer
+ * ids, so the stroke still draws A with the overlay off and B with it on. */
+/ {
+    behaviors {
+        move_layer: move_layer {
+            compatible = "zmk,behavior-move-layer";
+            #binding-cells = <2>;
+        };
+    };
+    gestures: gestures {
+        compatible = "dax,input-processor-gesture";
+        #input-processor-cells = <0>;
+        stroke-size = <100>;
+        gesture-cooldown-ms = <0>;
+        eager;
+
+        overlay {
+            layers = <2>;
+            require-layers = <1>;
+            suppress-movement;
+            left { pattern = <DAX_GESTURE_LEFT>; bindings = <&kp B>; };
+        };
+
+        plain {
+            layers = <2>;
+            suppress-movement;
+            left { pattern = <DAX_GESTURE_LEFT>; bindings = <&kp A>; };
+        };
+    };
+
+    keymap {
+        compatible = "zmk,keymap";
+        default_layer { bindings = <&mo 2 &tog 1 &move_layer 1 2 &none>; };
+        overlay_layer { bindings = <&trans &trans &trans &none>; };
+        gesture_layer { bindings = <&trans &trans &trans &none>; };
+    };
+
+    mock_pointer: mock_pointer {
+        compatible = "zmk,input-mock";
+        event-startup-delay = <1000>;
+        event-period = <800>;
+        events
+            = <INPUT_EV_REL INPUT_REL_X (-100) 1>
+            , <INPUT_EV_REL INPUT_REL_X (-100) 1>
+            ;
+    };
+
+    pointer_listener {
+        compatible = "zmk,input-listener";
+        device = <&mock_pointer>;
+        input-processors = <&gestures>;
+    };
+};
+
+/* Layer moved at 100 ms, gesture key down at 700 ms, overlay toggled on at 1400 ms, key up at
+ * 2010 ms. The reports at 1000 ms and 1800 ms fall on either side of the toggle. */
+&kscan {
+    events = <
+        ZMK_MOCK_PRESS(1,0,100)
+        ZMK_MOCK_RELEASE(1,0,500)
+        ZMK_MOCK_PRESS(0,0,700)
+        ZMK_MOCK_PRESS(0,1,10)
+        ZMK_MOCK_RELEASE(0,1,600)
+        ZMK_MOCK_RELEASE(0,0,10)
+    >;
+};

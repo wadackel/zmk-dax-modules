@@ -104,13 +104,13 @@ static int setup(void) {
 
 static void after_setup(void) {}
 #elif IS_ENABLED(CONFIG_ZMK_DAX_POINTER_TEST_REORDER)
-/* tests/pointer/mouse-layer holds the layer at position 1. Moving that layer to the end puts the
- * layer with id 2 at position 1, so holding id 1 instead would show in the keys. */
+/* tests/pointer/mouse-layer holds the layer with id 2. Moving the layer at position 1 to the end
+ * puts id 2 at position 1, so holding the layer at position 2 instead would show in the keys. */
 static int setup(void) {
     log_result("move layer 1 to 2", zmk_keymap_move_layer(1, 2));
     LOG_INF("pointer test: position 1 is layer id %u", zmk_keymap_layer_index_to_id(1));
     log_result("write mouse_layer_on", write_bool("mouse_layer_on", true));
-    log_result("write mouse_layer 1", write_int32("mouse_layer", 1));
+    log_result("write mouse_layer 2", write_int32("mouse_layer", 2));
     log_result("write mouse_layer_back_ms 2000", write_int32("mouse_layer_back_ms", 2000));
     return 0;
 }

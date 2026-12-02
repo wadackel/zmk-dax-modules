@@ -1,7 +1,7 @@
 pointer test: move layer 1 to 2: 0
 pointer test: position 1 is layer id 2
 pointer test: write mouse_layer_on: 0
-pointer test: write mouse_layer 1: 0
+pointer test: write mouse_layer 2: 0
 pointer test: write mouse_layer_back_ms 2000: 0
 PASS: dax_pointer_test_setup
 pressed: usage_page 0x07 keycode 0x07 implicit_mods 0x00 explicit_mods 0x00

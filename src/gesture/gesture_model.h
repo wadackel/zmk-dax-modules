@@ -20,6 +20,7 @@
 #define DAX_GESTURE_NO_PROFILE 0xFF
 
 struct dax_gesture_profile {
+    /* Bit n is the layer with id n. */
     uint32_t layers;
     uint32_t require_layers;
     bool suppress_movement;

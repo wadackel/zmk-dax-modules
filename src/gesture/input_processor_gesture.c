@@ -43,32 +43,38 @@ struct gesture_data {
 #define CAPTURE_SETTLE_MS 700
 #define CAPTURE_GIVE_UP_MS 15000
 
-static bool layer_index_active(int index) {
+/* The id of the layer at a position when it is on, else ZMK_KEYMAP_LAYER_ID_INVAL. */
+static zmk_keymap_layer_id_t active_id_at(int index) {
     zmk_keymap_layer_id_t id = zmk_keymap_layer_index_to_id(index);
 
-    return id != ZMK_KEYMAP_LAYER_ID_INVAL && zmk_keymap_layer_active(id);
+    return id < 32 && zmk_keymap_layer_active(id) ? id : ZMK_KEYMAP_LAYER_ID_INVAL;
 }
 
+/* Every layer the profile requires is on; one removed from the keymap is never on. */
 static bool required_layers_active(const struct dax_gesture_profile *profile) {
+    uint32_t active = 0;
+
     for (int index = 0; index < ZMK_KEYMAP_LAYERS_LEN; index++) {
-        if ((profile->require_layers & BIT(index)) && !layer_index_active(index)) {
-            return false;
+        zmk_keymap_layer_id_t id = active_id_at(index);
+        if (id != ZMK_KEYMAP_LAYER_ID_INVAL) {
+            active |= BIT(id);
         }
     }
-    return true;
+    return (profile->require_layers & active) == profile->require_layers;
 }
 
-/* The profile of the highest active layer that has one; among several on that layer, the first
- * declared whose required layers are all active. */
+/* The profile of the highest active layer in keymap order that has one; among several on that
+ * layer, the first declared whose required layers are all active. Masks name layer ids. */
 static uint8_t select_profile(const struct dax_gesture_model *model) {
     for (int index = ZMK_KEYMAP_LAYERS_LEN - 1; index >= 0; index--) {
-        if (!layer_index_active(index)) {
+        zmk_keymap_layer_id_t id = active_id_at(index);
+        if (id == ZMK_KEYMAP_LAYER_ID_INVAL) {
             continue;
         }
         for (size_t i = 0; i < model->profiles_len; i++) {
             const struct dax_gesture_profile *profile = &model->profiles[i];
 
-            if ((profile->layers & BIT(index)) && required_layers_active(profile)) {
+            if ((profile->layers & BIT(id)) && required_layers_active(profile)) {
                 return (uint8_t)i;
             }
         }

@@ -13,7 +13,7 @@
  *   1      flags: bit 0 enabled, bit 1 slow release overridden, bit 2 its value
  *   2      key positions n (1..CONFIG_ZMK_DAX_COMBO_MAX_KEYS_PER_COMBO)
  *   3      name length m (0..DAX_COMBO_NAME_MAX)
- *   4..7   layer mask, bit n the nth layer in keymap order (0 = every layer)
+ *   4..7   layer mask, bit n the layer with id n (0 = every layer)
  *   8..9   timeout in ms (0 = the global one)
  *   10..11 require-prior-idle in ms (0 = the global one)
  *   12..13 behavior local id

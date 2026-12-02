@@ -87,7 +87,7 @@ properties:
     type: int
     default: 0
     description: |
-      Bit n is the nth layer in keymap order; the processor passes reports through unchanged
+      Bit n is the layer with id n; the processor passes reports through unchanged
       while none of them is active and no key calls it. 0 means every layer.
 
   called-only:

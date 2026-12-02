@@ -1,0 +1,49 @@
+#include "../common.dtsi"
+
+// Two sensors and a reserved layer, which the build accepts with layer reordering on. Slot 2 (layer
+// 0, sensor 1, clockwise) is written &kp E by number right after boot: sensor 0 turns at 1000 ms
+// and plays its default A, sensor 1 turns at 1500 ms and plays E. Were the slot counted sensor
+// first, slot 2 would be sensor 0 on layer 1 and sensor 1 would play A.
+/ {
+    dax_enc_trans: dax_enc_trans {
+        compatible = "dax,behavior-encoder";
+        #sensor-binding-cells = <0>;
+        cw-binding = <&trans>;
+        ccw-binding = <&trans>;
+        tap-ms = <20>;
+    };
+
+    mock_encoder_2: mock_encoder_2 {
+        compatible = "zmk,sensor-encoder-mock";
+        status = "okay";
+        event-startup-delay = <1500>;
+        event-period = <1000>;
+        events = <18 0>;
+    };
+
+    keymap {
+        compatible = "zmk,keymap";
+        default_layer {
+            bindings = <&none &none &none &none>;
+            sensor-bindings = <&dax_enc_ab>, <&dax_enc_ab>;
+        };
+        spare_layer {
+            status = "reserved";
+            bindings = <&trans &trans &trans &trans>;
+            sensor-bindings = <&dax_enc_trans>, <&dax_enc_trans>;
+        };
+    };
+};
+
+&sensors {
+    sensors = <&mock_encoder>, <&mock_encoder_2>;
+};
+
+&mock_encoder {
+    event-period = <1000>;
+    events = <18 0>;
+};
+
+&kscan {
+    events = <ZMK_MOCK_PRESS(0,0,2500) ZMK_MOCK_RELEASE(0,0,10)>;
+};

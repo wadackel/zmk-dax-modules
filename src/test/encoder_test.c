@@ -115,6 +115,29 @@ static int setup(void) {
 }
 
 static void after_setup(void) {}
+#elif IS_ENABLED(CONFIG_ZMK_DAX_ENCODER_TEST_RESERVED_LAYERS)
+/* tests/encoder/reserved-layers: two sensors, layer 0 and a reserved layer 1. Slots are written by
+ * number, as a client computes them: (layer id x sensors + sensor) x 2 + direction. */
+static void log_default(const char *what, uint16_t slot) {
+    uint8_t record[DAX_ENCODER_RECORD_SIZE];
+    int len = dax_setting_read(binding_setting(), slot, record, sizeof(record), NULL);
+    const char *name = len == DAX_ENCODER_RECORD_SIZE
+                           ? zmk_behavior_find_behavior_name_from_local_id(sys_get_le16(&record[0]))
+                           : NULL;
+    LOG_INF("encoder test: %s: %s", what, name ? name : "none");
+}
+
+static int setup(void) {
+    LOG_INF("encoder test: binding slots: %u", binding_setting()->count);
+    log_default("slot 4, reserved layer sensor 0 cw", 4);
+    LOG_INF("encoder test: write E to slot 2, layer 0 sensor 1 cw: %d",
+            write_binding(2, key_press, E, 20));
+    LOG_INF("encoder test: write F to slot 6, reserved layer sensor 1 cw: %d",
+            write_binding(6, key_press, F, 20));
+    return 0;
+}
+
+static void after_setup(void) {}
 #endif
 
 static void run_setup(struct k_work *work) {

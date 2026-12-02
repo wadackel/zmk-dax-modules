@@ -31,7 +31,7 @@ struct dax_pointer_values {
     bool x_invert;
     bool y_invert;
     bool xy_to_scroll;
-    /* Bit n is the nth layer in keymap order; 0 means every layer. */
+    /* Bit n is the layer with id n; 0 means every layer. */
     uint32_t layers;
     /* Off unless a key calls it; `layers` is then passed over. */
     bool called_only;
@@ -40,7 +40,7 @@ struct dax_pointer_values {
 /* The layer held while the device moves. Each field is one key of the owner, with one slot. */
 struct dax_mouse_layer_values {
     bool on;
-    /* A layer position in keymap order, not a layer id. */
+    /* A layer id. */
     uint8_t layer;
     uint16_t after_ms;
     uint16_t back_ms;
