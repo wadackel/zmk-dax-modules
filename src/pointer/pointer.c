@@ -203,9 +203,29 @@ static int32_t accel_factor(const struct dax_pointer_values *values, int64_t spe
     return values->accel_min + (int32_t)(rise / ACCEL_ONE);
 }
 
-/* Single precision is plenty for the movement of two reports. */
-static int64_t distance(int32_t x, int32_t y) {
-    return (int64_t)sqrtf((float)x * (float)x + (float)y * (float)y);
+/* The integer square root, rounded down. In integers, as the input thread may not use the FPU:
+ * a build without CONFIG_FPU_SHARING lets only one thread use it. */
+static uint64_t isqrt(uint64_t value) {
+    uint64_t root = 0;
+    uint64_t bit = (uint64_t)1 << 62;
+    while (bit > value) {
+        bit >>= 2;
+    }
+    while (bit != 0) {
+        if (value >= root + bit) {
+            value -= root + bit;
+            root = (root >> 1) + bit;
+        } else {
+            root >>= 1;
+        }
+        bit >>= 2;
+    }
+    return root;
+}
+
+/* Each square fits 63 bits for any int32, and their sum 64 bits unsigned. */
+static int64_t distance(int64_t x, int64_t y) {
+    return (int64_t)isqrt((uint64_t)(x * x) + (uint64_t)(y * y));
 }
 
 static void accel_end_report(struct accel_state *accel) {
