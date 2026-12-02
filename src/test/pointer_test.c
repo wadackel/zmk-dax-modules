@@ -242,8 +242,11 @@ static int setup(void) {
     uint32_t written = 0;
     ret = ret ?: dax_settings_save(DAX_POINTER_SUBSYSTEM_ID, &written);
     ssize_t after = free_flash();
-    LOG_INF("pointer test: %u modes, %u curves of 6 points saved: %d bytes of flash",
-            DAX_POINTER_COUNT, written, (int)(before - after));
+    /* The exact figure moves by a few bytes with what the flash file held before (the settings
+     * backend reuses a name's id), so the snapshot pins a bound and the full log has the figure. */
+    LOG_INF("pointer storage: %d bytes", (int)(before - after));
+    LOG_INF("pointer test: %u modes, %u curves of 6 points saved in %s 1400 bytes of flash",
+            DAX_POINTER_COUNT, written, before - after <= 1400 ? "at most" : "more than");
     /* Empties them again: the tests that save run on one flash file. */
     return ret ?: unset_owner();
 }

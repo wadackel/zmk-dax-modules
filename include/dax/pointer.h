@@ -68,6 +68,6 @@ bool dax_pointer_calls_mode(const struct zmk_behavior_binding *binding);
 /* A combo fired: like a key press, it ends the mouse layer unless it calls a mode. */
 void dax_pointer_combo_pressed(const struct zmk_behavior_binding *binding);
 
-/* The resolution the speed step has the sensor at, in CPI: what a count is worth. 0 without a
- * speed step. */
+/* The resolution the speed step has the sensor at, in CPI: what a count is worth. Only with
+ * CONFIG_ZMK_DAX_POINTER_SPEED. */
 uint16_t dax_pointer_sensor_cpi(void);

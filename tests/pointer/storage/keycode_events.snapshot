@@ -1,2 +1,2 @@
-pointer test: 8 modes, 18 curves of 6 points saved: 1285 bytes of flash
+pointer test: 8 modes, 18 curves of 6 points saved in at most 1400 bytes of flash
 PASS: dax_pointer_test_setup

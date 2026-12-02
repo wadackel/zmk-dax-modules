@@ -76,7 +76,10 @@
 //                            behavior exists and presses.
 //
 //   dax_gesture
-//     stroke_size            1 slot     INT32 10..10000
+//     stroke_size            1 slot     INT32 10..10000, in counts at the gesture node's stroke-cpi
+//                                       when it has one, so a stroke keeps its length on the ball
+//                                       whatever resolution the speed step picks; else in counts
+//                                       as they come
 //     idle_ms                1 slot     INT32 0..10000, 0 turns the pause off
 //     cooldown_ms            1 slot     INT32 0..10000
 //     partial_ms             1 slot     INT32 0..10000, 0 turns it off

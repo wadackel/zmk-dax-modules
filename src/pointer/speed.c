@@ -78,8 +78,12 @@ static atomic_t sensor_cpi;
     BUILD_ASSERT((idx) % 2 == 0 ? DT_PROP_BY_IDX(node, prop, idx) <= DAX_CURVE_X_MAX               \
                                 : (DT_PROP_BY_IDX(node, prop, idx) >= (y_min) &&                   \
                                    DT_PROP_BY_IDX(node, prop, idx) <= (y_max)),                    \
-                 #prop " has a point out of range");
-#define CHECK_CURVE(prop, y_min, y_max)                                                            \
+                 #prop " has a point out of range");                                   \
+    BUILD_ASSERT((idx) < 2 || (idx) % 2 == 1 ||                                                    \
+                     DT_PROP_BY_IDX(node, prop, idx) >                                             \
+                         DT_PROP_BY_IDX(node, prop, UTIL_DEC(UTIL_DEC(idx))),                      \
+                 #prop " needs x to rise from point to point");
+#define CHECK_CURVE(prop, y_min, y_max)                                                          \
     BUILD_ASSERT(DT_PROP_LEN(SPEED_NODE, prop) % 2 == 0 && DT_PROP_LEN(SPEED_NODE, prop) >= 2 &&   \
                      DT_PROP_LEN(SPEED_NODE, prop) <= 2 * DAX_CURVE_MAX_POINTS,                    \
                  #prop " is one to six x, y pairs");                                               \
@@ -351,6 +355,10 @@ static int speed_handle_event(const struct device *dev, struct input_event *even
 
     int index = event->type == INPUT_EV_REL ? code_index(event->code) : -1;
     if (index < 0) {
+        /* A report may end on an event of another kind. */
+        if (event->sync && state.in_report) {
+            end_report(now_us());
+        }
         return ZMK_INPUT_PROC_CONTINUE;
     }
     int64_t now = now_us();
