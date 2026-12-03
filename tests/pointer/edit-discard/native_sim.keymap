@@ -1,8 +1,8 @@
 #include "../common.dtsi"
 
-// CONFIG_ZMK_DAX_POINTER_TEST_EDIT_DISCARD (src/test/pointer_test.c) gives the mode a pointer curve
-// flat at 608 CPI, a third of the base curve, and a rotation of 90 degrees right after boot, and
-// discards at 1500 ms: right 6 at 1000 ms is sent as down 2, and right 6 at 2000 ms as right 6.
+// CONFIG_ZMK_DAX_POINTER_TEST_EDIT_DISCARD (src/test/pointer_test.c) writes scale_mul 3 and a
+// rotation of 90 degrees right after boot and discards at 1500 ms: right 2 at 1000 ms is sent as
+// down 6, and right 2 at 2000 ms as right 2.
 / {
     keymap {
         compatible = "zmk,keymap";
@@ -19,37 +19,30 @@
         y-codes = <INPUT_REL_Y>;
     };
 
-    speed: speed {
-        compatible = "dax,input-processor-speed";
-        #input-processor-cells = <0>;
-        pointer-curve = <0 1824>;
-        scroll-curve = <0 285>;
-    };
-
     mock_before: mock_before {
         compatible = "zmk,input-mock";
         event-startup-delay = <1000>;
         event-period = <20>;
-        events = <INPUT_EV_REL INPUT_REL_X 6 0>, <INPUT_EV_REL INPUT_REL_Y 0 1>;
+        events = <INPUT_EV_REL INPUT_REL_X 2 0>, <INPUT_EV_REL INPUT_REL_Y 0 1>;
     };
 
     mock_after: mock_after {
         compatible = "zmk,input-mock";
         event-startup-delay = <2000>;
         event-period = <20>;
-        events = <INPUT_EV_REL INPUT_REL_X 6 0>, <INPUT_EV_REL INPUT_REL_Y 0 1>;
+        events = <INPUT_EV_REL INPUT_REL_X 2 0>, <INPUT_EV_REL INPUT_REL_Y 0 1>;
     };
 
     before_listener {
         compatible = "zmk,input-listener";
         device = <&mock_before>;
-        input-processors = <&edited>, <&speed>;
+        input-processors = <&edited>;
     };
 
     after_listener {
         compatible = "zmk,input-listener";
         device = <&mock_after>;
-        input-processors = <&edited>, <&speed>;
+        input-processors = <&edited>;
     };
 };
 

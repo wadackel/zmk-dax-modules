@@ -3,8 +3,8 @@
  * SPDX-License-Identifier: MIT
  *
  * The pointer modes' values as typed dax settings of the `dax_pointer` owner, one slot per
- * processor, and the mouse layer's and the base speed curves', one slot each. The devicetree values
- * are the defaults, and the keys and their forms are listed in proto/dax/settings/settings.proto.
+ * processor, and the mouse layer's, one slot each. The devicetree values are the defaults, and the
+ * keys and their forms are listed in proto/dax/settings/settings.proto.
  */
 
 #include <string.h>
@@ -18,7 +18,25 @@
 #include <zmk/event_manager.h>
 #include <zmk/keymap.h>
 
-#include "pointer_internal.h"
+#if IS_ENABLED(CONFIG_ZMK_STUDIO_RPC)
+#include <zmk/studio/custom.h>
+
+static struct zmk_rpc_custom_subsystem_meta pointer_settings_meta = {
+    ZMK_RPC_CUSTOM_SUBSYSTEM_UI_URLS(),
+    .security = ZMK_STUDIO_RPC_HANDLER_SECURED,
+};
+
+// Registered only so a client can tell that the keyboard has these settings; they are read and
+// written through the dax_settings subsystem.
+static bool pointer_settings_handle_request(const zmk_custom_CallRequest *req,
+                                            pb_callback_t *res) {
+    ARG_UNUSED(req);
+    ARG_UNUSED(res);
+    return false;
+}
+
+ZMK_RPC_CUSTOM_SUBSYSTEM(dax_pointer, &pointer_settings_meta, pointer_settings_handle_request);
+#endif
 
 static int put_int32(int32_t value, uint8_t *buf, size_t size) {
     if (size < sizeof(int32_t)) {
@@ -43,6 +61,8 @@ static int put_bool(bool value, uint8_t *buf, size_t size) {
         return put(defaults.field, buf, size);                                                     \
     }
 
+VALUE_DEFAULT(scale_mul_default, put_int32, scale_mul)
+VALUE_DEFAULT(scale_div_default, put_int32, scale_div)
 VALUE_DEFAULT(rotation_default, put_int32, rotation)
 VALUE_DEFAULT(xy_swap_default, put_bool, xy_swap)
 VALUE_DEFAULT(x_invert_default, put_bool, x_invert)
@@ -89,6 +109,9 @@ static int validate_name(uint16_t slot, const uint8_t *data, size_t len);
     static const struct dax_setting_type name = {.kind = DAX_SETTING_BOOL,                        \
                                                  .default_value = _default}
 
+NUMBER_TYPE(scale_mul_type, 1, 65535, scale_mul_default);
+/* The input listener keeps a processor's remainder in 16 bits, and it can reach the divisor. */
+NUMBER_TYPE(scale_div_type, 1, 32767, scale_div_default);
 NUMBER_TYPE(rotation_type, -360, 360, rotation_default);
 FLAG_TYPE(xy_swap_type, xy_swap_default);
 FLAG_TYPE(x_invert_type, x_invert_default);
@@ -108,6 +131,8 @@ static const struct dax_setting_type name_type = {
                                    &type)
 
 POINTER_SETTING(dax_pointer_name_setting, "name", DAX_POINTER_NAME_SIZE, name_type);
+POINTER_SETTING(dax_pointer_scale_mul, "scale_mul", sizeof(int32_t), scale_mul_type);
+POINTER_SETTING(dax_pointer_scale_div, "scale_div", sizeof(int32_t), scale_div_type);
 POINTER_SETTING(dax_pointer_rotation, "rotation", sizeof(int32_t), rotation_type);
 POINTER_SETTING(dax_pointer_xy_swap, "xy_swap", 1, xy_swap_type);
 POINTER_SETTING(dax_pointer_x_invert, "x_invert", 1, x_invert_type);
@@ -125,74 +150,6 @@ MOUSE_LAYER_SETTING(dax_mouse_layer_after_ms, "mouse_layer_after_ms", sizeof(int
                     mouse_layer_after_ms_type);
 MOUSE_LAYER_SETTING(dax_mouse_layer_back_ms, "mouse_layer_back_ms", sizeof(int32_t),
                     mouse_layer_back_ms_type);
-
-#if IS_ENABLED(CONFIG_ZMK_DAX_POINTER_SPEED)
-static int validate_pointer_curve(uint16_t slot, const uint8_t *data, size_t len) {
-    ARG_UNUSED(slot);
-    return dax_curve_is_valid(data, len, &dax_curve_pointer_limits) ? 0 : -EINVAL;
-}
-
-static int validate_scroll_curve(uint16_t slot, const uint8_t *data, size_t len) {
-    ARG_UNUSED(slot);
-    return dax_curve_is_valid(data, len, &dax_curve_scroll_limits) ? 0 : -EINVAL;
-}
-
-static int base_pointer_curve_default(uint16_t slot, uint8_t *buf, size_t size) {
-    ARG_UNUSED(slot);
-    return dax_pointer_base_curve_default(DAX_CURVE_POINTER, buf, size);
-}
-
-static int base_scroll_curve_default(uint16_t slot, uint8_t *buf, size_t size) {
-    ARG_UNUSED(slot);
-    return dax_pointer_base_curve_default(DAX_CURVE_SCROLL, buf, size);
-}
-
-/* A mode's curve has no default: an unset one is "unchanged", and a reset puts that back. */
-static const struct dax_setting_type pointer_curve_type = {.kind = DAX_SETTING_BYTES,
-                                                           .validate = validate_pointer_curve};
-static const struct dax_setting_type scroll_curve_type = {.kind = DAX_SETTING_BYTES,
-                                                          .validate = validate_scroll_curve};
-static const struct dax_setting_type base_pointer_curve_type = {
-    .kind = DAX_SETTING_BYTES,
-    .default_value = base_pointer_curve_default,
-    .validate = validate_pointer_curve};
-static const struct dax_setting_type base_scroll_curve_type = {
-    .kind = DAX_SETTING_BYTES,
-    .default_value = base_scroll_curve_default,
-    .validate = validate_scroll_curve};
-
-POINTER_SETTING(dax_pointer_pointer_curve, "pointer_curve", DAX_CURVE_MAX_SIZE, pointer_curve_type);
-POINTER_SETTING(dax_pointer_scroll_curve, "scroll_curve", DAX_CURVE_MAX_SIZE, scroll_curve_type);
-DAX_SETTING_DEFINE_TYPED(dax_pointer_base_pointer_curve, DAX_POINTER_SUBSYSTEM_ID,
-                         "base_pointer_curve", DAX_CURVE_MAX_SIZE, &base_pointer_curve_type);
-DAX_SETTING_DEFINE_TYPED(dax_pointer_base_scroll_curve, DAX_POINTER_SUBSYSTEM_ID,
-                         "base_scroll_curve", DAX_CURVE_MAX_SIZE, &base_scroll_curve_type);
-
-/* A curve the setting holds, or one of length 0 for an unset slot without a default. */
-static void read_curve(const struct dax_setting *setting, uint16_t slot,
-                       const struct dax_curve_limits *limits, struct dax_curve *curve) {
-    uint8_t bytes[DAX_CURVE_MAX_SIZE];
-    int len = dax_setting_read(setting, slot, bytes, sizeof(bytes), NULL);
-    dax_curve_decode(curve, bytes, MAX(len, 0), limits);
-}
-
-static void refresh_curves(void) {
-    struct dax_curve curves[DAX_CURVE_KINDS];
-    for (uint16_t slot = 0; slot < DAX_POINTER_COUNT; slot++) {
-        read_curve(&dax_pointer_pointer_curve, slot, &dax_curve_pointer_limits,
-                   &curves[DAX_CURVE_POINTER]);
-        read_curve(&dax_pointer_scroll_curve, slot, &dax_curve_scroll_limits,
-                   &curves[DAX_CURVE_SCROLL]);
-        dax_pointer_speed_set_mode(slot, curves);
-    }
-    read_curve(&dax_pointer_base_pointer_curve, 0, &dax_curve_pointer_limits,
-               &curves[DAX_CURVE_POINTER]);
-    read_curve(&dax_pointer_base_scroll_curve, 0, &dax_curve_scroll_limits,
-               &curves[DAX_CURVE_SCROLL]);
-    dax_pointer_speed_set_base(curves);
-    dax_pointer_speed_curves_done();
-}
-#endif
 
 /* The name a slot shows, read without checking it, so that checking one name never reads
  * another through its own check. The length, or 0 when the slot has none. */
@@ -230,6 +187,8 @@ static void read_slot(uint16_t slot, struct dax_pointer_values *values) {
     struct dax_pointer_values d;
     dax_pointer_defaults(slot, &d);
     *values = (struct dax_pointer_values){
+        .scale_mul = dax_setting_read_int32(&dax_pointer_scale_mul, slot, d.scale_mul),
+        .scale_div = dax_setting_read_int32(&dax_pointer_scale_div, slot, d.scale_div),
         .rotation = dax_setting_read_int32(&dax_pointer_rotation, slot, d.rotation),
         .xy_swap = dax_setting_read_bool(&dax_pointer_xy_swap, slot, d.xy_swap),
         .x_invert = dax_setting_read_bool(&dax_pointer_x_invert, slot, d.x_invert),
@@ -260,9 +219,6 @@ static void refresh_work_handler(struct k_work *work) {
     struct dax_mouse_layer_values mouse_layer;
     read_mouse_layer(&mouse_layer);
     dax_mouse_layer_apply(&mouse_layer);
-#if IS_ENABLED(CONFIG_ZMK_DAX_POINTER_SPEED)
-    refresh_curves();
-#endif
 }
 
 static K_WORK_DEFINE(refresh_work, refresh_work_handler);

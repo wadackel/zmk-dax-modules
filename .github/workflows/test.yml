@@ -15,5 +15,3 @@ jobs:
       - uses: actions/checkout@v4.3.1
       - name: Gesture recognizer
         run: tests/gesture_core/run.sh
-      - name: Speed curve
-        run: tests/curve/run.sh
