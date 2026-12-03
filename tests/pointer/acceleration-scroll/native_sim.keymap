@@ -1,0 +1,85 @@
+#include "../common.dtsi"
+
+// A mode's acceleration waits while another mode turns movement into scrolling, and a scrolling
+// mode accelerates with its own. Both curves are x3 or x2 at any speed (accel-speed 0).
+//
+// - X 10 at 1000 ms, on the default layer: Fast accelerates it and Scroll passes it on: 30.
+// - X 10 at 2000 ms, while &mo 1 is held (1500 to 3000 ms): Scroll turns it into scrolling, so
+//   Fast does not accelerate it: horizontal scroll 10.
+// - X 10 at 2200 ms on its own listener, through Fast scroll, which scrolls with its own x2: 20.
+/ {
+    keymap {
+        compatible = "zmk,keymap";
+        default_layer {
+            bindings = <&mo 1 &none &none &none>;
+        };
+        scroll_layer {
+            bindings = <&trans &none &none &none>;
+        };
+    };
+
+    fast: fast {
+        compatible = "dax,input-processor-pointer";
+        #input-processor-cells = <0>;
+        display-name = "Fast";
+        x-codes = <INPUT_REL_X>;
+        y-codes = <INPUT_REL_Y>;
+        accel-max = <300>;
+        accel-speed = <0>;
+        track-remainders;
+    };
+
+    scroll: scroll {
+        compatible = "dax,input-processor-pointer";
+        #input-processor-cells = <0>;
+        display-name = "Scroll";
+        x-codes = <INPUT_REL_X>;
+        y-codes = <INPUT_REL_Y>;
+        xy-to-scroll;
+        active-layers = <0x2>;
+        track-remainders;
+    };
+
+    fast_scroll: fast_scroll {
+        compatible = "dax,input-processor-pointer";
+        #input-processor-cells = <0>;
+        display-name = "Fast scroll";
+        x-codes = <INPUT_REL_X>;
+        y-codes = <INPUT_REL_Y>;
+        xy-to-scroll;
+        active-layers = <0x2>;
+        accel-max = <200>;
+        accel-speed = <0>;
+        track-remainders;
+    };
+
+    mock_pointer: mock_pointer {
+        compatible = "zmk,input-mock";
+        event-startup-delay = <1000>;
+        event-period = <1000>;
+        events = <INPUT_EV_REL INPUT_REL_X 10 1>, <INPUT_EV_REL INPUT_REL_X 10 1>;
+    };
+
+    mock_scroll: mock_scroll {
+        compatible = "zmk,input-mock";
+        event-startup-delay = <2200>;
+        event-period = <20>;
+        events = <INPUT_EV_REL INPUT_REL_X 10 1>;
+    };
+
+    pointer_listener {
+        compatible = "zmk,input-listener";
+        device = <&mock_pointer>;
+        input-processors = <&fast>, <&scroll>;
+    };
+
+    scroll_listener {
+        compatible = "zmk,input-listener";
+        device = <&mock_scroll>;
+        input-processors = <&fast_scroll>;
+    };
+};
+
+&kscan {
+    events = <ZMK_MOCK_PRESS(0,0,1500) ZMK_MOCK_RELEASE(0,0,10)>;
+};

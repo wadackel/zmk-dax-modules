@@ -1,0 +1,119 @@
+#include "../common.dtsi"
+
+// x0.5 at rest to x3 at 3000 counts/s along a smoothstep (3t^2 - 2t^3 of t = speed / 3000). The
+// mock sends an event without a sync at once and waits 20 ms after one with a sync, which a 1 ms
+// tick makes 21 ms. A report's speed is its movement and the one before it over the time since the
+// one before that began. Each step sends what it scaled plus the remainder left from the one before.
+//
+// - X 20 from rest counts as moved over 100 ms (200/s, x0.53): 10, 60/100 left over. X 20 again,
+//   with the first, over 121 ms (330/s, x0.58): 12. X 20 over 42 ms (952/s, x1.10): 22. X 60 (80
+//   over 42 ms, 1904/s, x2.24): 134. X 60 (120 over 42 ms, 2857/s, x2.98): 179.
+// - X 30 then Y -40 in one report: X sets the factor for both from 30, the X 60 before it and no Y
+//   yet (90 over 42 ms, 2142/s, x2.50): 75/-100.
+// - 395 ms later the device starts from rest again: 46 (x0.76), 68 (120 over 121 ms, x1.14), then
+//   179 (x2.98).
+// - Two X events with no sync between them are two reports: x0.76 from rest, then x1.38 (120 over
+//   100 ms), sent together as 128.
+// - A processor with acceleration off scales as before: 50, then 0 with 1/2 left over.
+/ {
+    keymap {
+        compatible = "zmk,keymap";
+        default_layer {
+            bindings = <&none &none &none &none>;
+        };
+    };
+
+    accel: accel {
+        compatible = "dax,input-processor-pointer";
+        #input-processor-cells = <0>;
+        display-name = "Accel";
+        x-codes = <INPUT_REL_X>;
+        y-codes = <INPUT_REL_Y>;
+        accel-min = <50>;
+        accel-max = <300>;
+        accel-speed = <3000>;
+        track-remainders;
+    };
+
+    plain: plain {
+        compatible = "dax,input-processor-pointer";
+        #input-processor-cells = <0>;
+        display-name = "Plain";
+        x-codes = <INPUT_REL_X>;
+        y-codes = <INPUT_REL_Y>;
+        scale-divisor = <2>;
+        track-remainders;
+    };
+
+    mock_accel: mock_accel {
+        compatible = "zmk,input-mock";
+        event-startup-delay = <1000>;
+        event-period = <20>;
+        events
+            = <INPUT_EV_REL INPUT_REL_X 20 1>
+            , <INPUT_EV_REL INPUT_REL_X 20 1>
+            , <INPUT_EV_REL INPUT_REL_X 20 1>
+            , <INPUT_EV_REL INPUT_REL_X 60 1>
+            , <INPUT_EV_REL INPUT_REL_X 60 1>
+            , <INPUT_EV_REL INPUT_REL_X 30 0>
+            , <INPUT_EV_REL INPUT_REL_Y (-40) 1>
+            ;
+    };
+
+    mock_resumed: mock_resumed {
+        compatible = "zmk,input-mock";
+        event-startup-delay = <1500>;
+        event-period = <20>;
+        events
+            = <INPUT_EV_REL INPUT_REL_X 60 1>
+            , <INPUT_EV_REL INPUT_REL_X 60 1>
+            , <INPUT_EV_REL INPUT_REL_X 60 1>
+            ;
+    };
+
+    mock_unsynced: mock_unsynced {
+        compatible = "zmk,input-mock";
+        event-startup-delay = <1800>;
+        event-period = <20>;
+        events
+            = <INPUT_EV_REL INPUT_REL_X 60 0>
+            , <INPUT_EV_REL INPUT_REL_X 60 0>
+            , <INPUT_EV_REL INPUT_REL_Y 0 1>
+            ;
+    };
+
+    mock_plain: mock_plain {
+        compatible = "zmk,input-mock";
+        event-startup-delay = <2100>;
+        event-period = <20>;
+        events = <INPUT_EV_REL INPUT_REL_X 100 1>, <INPUT_EV_REL INPUT_REL_X 1 1>;
+    };
+
+    accel_listener {
+        compatible = "zmk,input-listener";
+        device = <&mock_accel>;
+        input-processors = <&accel>;
+    };
+
+    resumed_listener {
+        compatible = "zmk,input-listener";
+        device = <&mock_resumed>;
+        input-processors = <&accel>;
+    };
+
+    unsynced_listener {
+        compatible = "zmk,input-listener";
+        device = <&mock_unsynced>;
+        input-processors = <&accel>;
+    };
+
+    plain_listener {
+        compatible = "zmk,input-listener";
+        device = <&mock_plain>;
+        input-processors = <&plain>;
+    };
+};
+
+&kscan {
+    events = <ZMK_MOCK_PRESS(0,0,2500) ZMK_MOCK_RELEASE(0,0,10)>;
+};

@@ -132,6 +132,9 @@ config ZMK_DAX_POINTER_TEST_NAMES
 config ZMK_DAX_POINTER_TEST_MOUSE_LAYER_CALLS
     bool "Turns the mouse layer on, at layer 1"
 
+config ZMK_DAX_POINTER_TEST_ACCELERATION
+    bool "Writes an acceleration curve, refusing values out of range"
+
 endchoice
 
 config ZMK_DAX_ENCODER

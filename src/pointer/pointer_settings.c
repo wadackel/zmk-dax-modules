@@ -70,6 +70,10 @@ VALUE_DEFAULT(y_invert_default, put_bool, y_invert)
 VALUE_DEFAULT(xy_to_scroll_default, put_bool, xy_to_scroll)
 VALUE_DEFAULT(layers_default, put_int32, layers)
 VALUE_DEFAULT(called_only_default, put_bool, called_only)
+VALUE_DEFAULT(accel_min_default, put_int32, accel_min)
+VALUE_DEFAULT(accel_max_default, put_int32, accel_max)
+VALUE_DEFAULT(accel_speed_default, put_int32, accel_speed)
+VALUE_DEFAULT(accel_curve_default, put_int32, accel_curve)
 
 /* The mouse layer has no devicetree node: it is off until a settings app turns it on. */
 static const struct dax_mouse_layer_values mouse_layer_defaults = {
@@ -119,6 +123,13 @@ FLAG_TYPE(y_invert_type, y_invert_default);
 FLAG_TYPE(xy_to_scroll_type, xy_to_scroll_default);
 NUMBER_TYPE(layers_type, 0, INT32_MAX, layers_default);
 FLAG_TYPE(called_only_type, called_only_default);
+NUMBER_TYPE(accel_min_type, DAX_POINTER_ACCEL_FACTOR_MIN, DAX_POINTER_ACCEL_FACTOR_MAX,
+            accel_min_default);
+NUMBER_TYPE(accel_max_type, DAX_POINTER_ACCEL_FACTOR_MIN, DAX_POINTER_ACCEL_FACTOR_MAX,
+            accel_max_default);
+NUMBER_TYPE(accel_speed_type, 0, DAX_POINTER_ACCEL_SPEED_MAX, accel_speed_default);
+NUMBER_TYPE(accel_curve_type, DAX_POINTER_ACCEL_CURVE_SMOOTH, DAX_POINTER_ACCEL_CURVE_LINEAR,
+            accel_curve_default);
 FLAG_TYPE(mouse_layer_on_type, mouse_layer_on_default);
 NUMBER_TYPE(mouse_layer_type, 0, ZMK_KEYMAP_LAYERS_LEN - 1, mouse_layer_default);
 NUMBER_TYPE(mouse_layer_after_ms_type, 0, 60000, mouse_layer_after_ms_default);
@@ -140,6 +151,10 @@ POINTER_SETTING(dax_pointer_y_invert, "y_invert", 1, y_invert_type);
 POINTER_SETTING(dax_pointer_xy_to_scroll, "xy_to_scroll", 1, xy_to_scroll_type);
 POINTER_SETTING(dax_pointer_layers, "layers", sizeof(int32_t), layers_type);
 POINTER_SETTING(dax_pointer_called_only, "called_only", 1, called_only_type);
+POINTER_SETTING(dax_pointer_accel_min, "accel_min", sizeof(int32_t), accel_min_type);
+POINTER_SETTING(dax_pointer_accel_max, "accel_max", sizeof(int32_t), accel_max_type);
+POINTER_SETTING(dax_pointer_accel_speed, "accel_speed", sizeof(int32_t), accel_speed_type);
+POINTER_SETTING(dax_pointer_accel_curve, "accel_curve", sizeof(int32_t), accel_curve_type);
 
 #define MOUSE_LAYER_SETTING(name, key, size, type)                                                 \
     DAX_SETTING_DEFINE_TYPED(name, DAX_POINTER_SUBSYSTEM_ID, key, size, &type)
@@ -196,6 +211,10 @@ static void read_slot(uint16_t slot, struct dax_pointer_values *values) {
         .xy_to_scroll = dax_setting_read_bool(&dax_pointer_xy_to_scroll, slot, d.xy_to_scroll),
         .layers = dax_setting_read_int32(&dax_pointer_layers, slot, d.layers),
         .called_only = dax_setting_read_bool(&dax_pointer_called_only, slot, d.called_only),
+        .accel_min = dax_setting_read_int32(&dax_pointer_accel_min, slot, d.accel_min),
+        .accel_max = dax_setting_read_int32(&dax_pointer_accel_max, slot, d.accel_max),
+        .accel_speed = dax_setting_read_int32(&dax_pointer_accel_speed, slot, d.accel_speed),
+        .accel_curve = dax_setting_read_int32(&dax_pointer_accel_curve, slot, d.accel_curve),
     };
 }
 

@@ -12,7 +12,8 @@ description: |
   until then. The mouse layer, held while the device moves, is a setting of the whole owner.
 
   A report goes through these steps: the axis it moves on picks the output code (scrolling wins
-  over the swap), then rotation, then inversion by the axis the report came in on, then scaling.
+  over the swap), then rotation, then inversion by the axis the report came in on, then scaling,
+  which acceleration multiplies by a factor that follows the speed of the device.
 
       pointer: pointer {
           compatible = "dax,input-processor-pointer";
@@ -93,3 +94,40 @@ properties:
   called-only:
     type: boolean
     description: Off unless a key calls it; `active-layers` is then passed over.
+
+  accel-min:
+    type: int
+    default: 100
+    description: |
+      The factor, in percent (1 to 1000), the scale is multiplied by at rest. With accel-max, 100
+      turns acceleration off. Acceleration waits while another mode, on any listener, turns
+      movement into scrolling, so a mode before a scrolling one accelerates the pointer only; a
+      scrolling mode accelerates scrolling with its own.
+
+  accel-max:
+    type: int
+    default: 100
+    description: |
+      The factor, in percent (1 to 1000), the scale is multiplied by at accel-speed and above it.
+      Below it the factor follows accel-curve from accel-min, rising or, below accel-min, falling.
+
+  accel-curve:
+    type: string
+    default: "smooth"
+    enum:
+      - "smooth"
+      - "linear"
+    description: |
+      How the factor goes from accel-min at rest to accel-max at accel-speed: "smooth" is
+      S-shaped (smoothstep), which keeps slow movement near accel-min and levels off into
+      accel-max, and "linear" is a straight line.
+
+  accel-speed:
+    type: int
+    default: 5000
+    description: |
+      0 to 1000000 counts per second, in the counts this processor takes: after the processors
+      before it, and in wheel units on wheel codes. 0 is accel-max at any speed. Each pair of
+      x-codes and y-codes keeps its own speed: the movement of a report (the events up to a sync)
+      and the one before it, over the time since the one before that began. After a pause of more
+      than 100 ms it starts from rest. The first event of a report sets the factor for all of it.

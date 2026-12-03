@@ -27,6 +27,14 @@
 //     xy_to_scroll           BOOL, wins over xy_swap
 //     layers                 INT32 0..INT32_MAX, bit n is the layer with id n; 0 is every layer
 //     called_only            BOOL, off unless a key calls it; `layers` is then passed over
+//     accel_min              INT32 1..1000, percent: the factor the scale is multiplied by at
+//                              rest. Both factors at 100 turn acceleration off. It waits while
+//                              another mode, on any listener, turns movement into scrolling
+//     accel_max              INT32 1..1000, percent: the factor at accel_speed and above it,
+//                              reached from accel_min along accel_curve
+//     accel_speed            INT32 0..1000000, counts per second as the processor takes them;
+//                              0 is accel_max at any speed
+//     accel_curve            INT32 0..1: 0 is S-shaped (smoothstep), 1 a straight line
 //     mouse_layer_on         1 slot     BOOL, default off: hold `mouse_layer` while the device moves,
 //                                       and while a key calls a mode. A key or a combo ends it
 //                                       unless it is bound on that layer, plays a modifier with
