@@ -1,3 +1,0 @@
-s/.*pointer test: /pointer test: /p
-s/.*PASS:/PASS:/p
-s/.*hid_mouse_//p

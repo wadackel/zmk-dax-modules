@@ -1,8 +1,7 @@
 #include "../common.dtsi"
 
-// CONFIG_ZMK_DAX_POINTER_TEST_RELOAD (src/test/pointer_test.c) saves a pointer curve flat at 912
-// CPI, half the base curve, writes x_invert without saving, and reads the settings from flash
-// again: right 4 at 1000 ms is sent as right 2.
+// CONFIG_ZMK_DAX_POINTER_TEST_RELOAD (src/test/pointer_test.c) saves scale_mul 4, writes x_invert
+// without saving, and reads the settings from flash again: right 1 at 1000 ms is sent as right 4.
 / {
     keymap {
         compatible = "zmk,keymap";
@@ -19,24 +18,17 @@
         y-codes = <INPUT_REL_Y>;
     };
 
-    speed: speed {
-        compatible = "dax,input-processor-speed";
-        #input-processor-cells = <0>;
-        pointer-curve = <0 1824>;
-        scroll-curve = <0 285>;
-    };
-
     mock_trackball: mock_trackball {
         compatible = "zmk,input-mock";
         event-startup-delay = <1000>;
         event-period = <20>;
-        events = <INPUT_EV_REL INPUT_REL_X 4 1>;
+        events = <INPUT_EV_REL INPUT_REL_X 1 1>;
     };
 
     trackball_listener {
         compatible = "zmk,input-listener";
         device = <&mock_trackball>;
-        input-processors = <&reloaded>, <&speed>;
+        input-processors = <&reloaded>;
     };
 };
 

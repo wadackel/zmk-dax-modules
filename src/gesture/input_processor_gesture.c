@@ -17,10 +17,6 @@
 #include <zmk/events/layer_state_changed.h>
 #include <zmk/keymap.h>
 
-#if IS_ENABLED(CONFIG_ZMK_DAX_POINTER_SPEED)
-#include <dax/pointer.h>
-#endif
-
 #include "gesture_core.h"
 #include "gesture_model.h"
 #include "gesture_rpc.h"
@@ -46,21 +42,6 @@ struct gesture_data {
 /* A capture ends once the drawing pauses this long, or if nothing is drawn at all for a while. */
 #define CAPTURE_SETTLE_MS 700
 #define CAPTURE_GIVE_UP_MS 15000
-
-/* The tuning in counts at the resolution the sensor is at now, so a stroke is as long on the ball
- * whatever resolution the speed step picked. */
-static struct dax_gesture_tuning tuning_now(const struct dax_gesture_model *model) {
-    struct dax_gesture_tuning tuning = model->tuning;
-#if IS_ENABLED(CONFIG_ZMK_DAX_POINTER_SPEED)
-    uint32_t counted_at = DT_INST_PROP(0, stroke_cpi);
-    uint32_t cpi = dax_pointer_sensor_cpi();
-    if (counted_at != 0 && cpi != 0) {
-        tuning.stroke_size = DIV_ROUND_CLOSEST(tuning.stroke_size * cpi, counted_at);
-        tuning.movement_threshold = DIV_ROUND_CLOSEST(tuning.movement_threshold * cpi, counted_at);
-    }
-#endif
-    return tuning;
-}
 
 /* The id of the layer at a position when it is on, else ZMK_KEYMAP_LAYER_ID_INVAL. */
 static zmk_keymap_layer_id_t active_id_at(int index) {
@@ -141,9 +122,8 @@ static uint8_t sync_profile(const struct device *dev, int64_t now_ms) {
     if (profile != data->active) {
         if (data->active != DAX_GESTURE_NO_PROFILE) {
             struct dax_gesture_set set = dax_gesture_model_set(model, data->active);
-            struct dax_gesture_tuning tuning = tuning_now(model);
 
-            fire(cfg, data->active, dax_gesture_end(&data->state, &tuning, &set, now_ms));
+            fire(cfg, data->active, dax_gesture_end(&data->state, &model->tuning, &set, now_ms));
         }
         dax_gesture_reset(&data->state);
         arm_idle_timer(data, now_ms);
@@ -172,9 +152,9 @@ static void idle_work_handler(struct k_work *work) {
     } else if (data->active != DAX_GESTURE_NO_PROFILE &&
                data->state.idle_deadline_ms != DAX_GESTURE_NO_DEADLINE) {
         struct dax_gesture_set set = dax_gesture_model_set(cfg->model, data->active);
-        struct dax_gesture_tuning tuning = tuning_now(cfg->model);
 
-        fire(cfg, data->active, dax_gesture_idle_elapsed(&data->state, &tuning, &set, now_ms));
+        fire(cfg, data->active,
+             dax_gesture_idle_elapsed(&data->state, &cfg->model->tuning, &set, now_ms));
     }
     k_mutex_unlock(&data->lock);
 }
@@ -196,13 +176,13 @@ static int gesture_handle_event(const struct device *dev, struct input_event *ev
     int64_t now_ms = k_uptime_get();
 
     k_mutex_lock(&data->lock, K_FOREVER);
-    struct dax_gesture_tuning tuning = tuning_now(cfg->model);
     if (data->capturing) {
         int32_t value = event->value;
 
         event->value = 0;
-        if (dax_gesture_capture_feed(&data->state, &tuning, event->code == INPUT_REL_X, value,
-                                     now_ms, CAPTURE_SETTLE_MS)) {
+        if (dax_gesture_capture_feed(&data->state, &cfg->model->tuning,
+                                     event->code == INPUT_REL_X, value, now_ms,
+                                     CAPTURE_SETTLE_MS)) {
             dax_gesture_rpc_capture_stroke(data->state.strokes);
         }
         arm_idle_timer(data, now_ms);
@@ -221,8 +201,8 @@ static int gesture_handle_event(const struct device *dev, struct input_event *ev
             event->value = 0;
         }
 
-        int slot = dax_gesture_feed(&data->state, &tuning, &set, event->code == INPUT_REL_X,
-                                    value, now_ms);
+        int slot = dax_gesture_feed(&data->state, &cfg->model->tuning, &set,
+                                    event->code == INPUT_REL_X, value, now_ms);
 
         if (data->state.drawn != 0) {
             dax_gesture_rpc_stroke(profile, data->state.drawn);
